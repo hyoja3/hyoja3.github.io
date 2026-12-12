@@ -70,11 +70,19 @@ article canvas{width:100%;aspect-ratio:1}
 article p:last-child{margin:10px 0 0}
 summary{cursor:pointer;list-style:none;position:relative;padding-right:40px}
 summary::-webkit-details-marker{display:none}
-summary:after{content:"+";position:absolute;right:4px;top:50%;transform:translateY(-50%);color:var(--accent);font:1.8rem var(--mono)}
+summary:after{content:"+";position:absolute;right:4px;top:28px;color:var(--accent);font:1.8rem var(--mono)}
 details[open] summary:after{content:"−"}
 summary:hover h3{color:var(--accent)}
 small{display:block;margin-bottom:8px}
-details>div{margin-top:18px}
+details>div{margin-top:20px}
+.work h3{line-height:1.25;text-wrap:balance}
+.abstract{display:block;font-size:clamp(1.05rem,1.27vw,1.3rem);line-height:1.56;margin-top:10px;color:var(--soft)}
+.work h4{margin:0;font:normal .9375rem/1.5 var(--mono);color:var(--accent)}
+.work ul{margin:9px 0 0;padding-left:1.25em;color:var(--soft);font-size:clamp(1rem,1.1vw,1.15rem);line-height:1.55}
+.work li{padding-left:.35em;margin:.35em 0}
+.work li::marker{color:var(--accent)}
+.work a{display:inline-block;margin-top:12px}
+@media(min-width:1001px){#projects>div:first-child{position:sticky;top:130px;align-self:start}}
 footer{border-top:1px solid var(--rule);padding:36px 0;gap:20px;flex-wrap:wrap}
 dialog{padding:0;border:0;background:#060a12;color:white;max-width:none;max-height:none;width:100%;height:100%}
 body:has(dialog[open]){overflow:hidden}

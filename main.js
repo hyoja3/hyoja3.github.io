@@ -1,4 +1,4 @@
-import {harbor} from './harbor.js?v=2'
+import {harbor} from './harbor.js?v=3'
 import create,{meta} from './art/pieces/liberty-harbor-dawn.js'
 const $=s=>document.querySelector(s)
 const header=$('header'),menu=$('#menu'),dialog=$('dialog')
@@ -90,5 +90,7 @@ filters.forEach(button=>button.addEventListener('click',()=>{
  document.querySelectorAll('.work details').forEach(item=>{
   item.hidden=button.dataset.group!=='all'&&item.dataset.group!==button.dataset.group
  })
+ const projects=$('#projects')
+ if(projects.getBoundingClientRect().top<0)projects.scrollIntoView({block:'start'})
  scrollState()
 }))
