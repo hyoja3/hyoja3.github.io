@@ -59,6 +59,8 @@ const wave=(a,b,t)=>smooth(clamp((t-a)/(b-a)))
 const pick=(s,n)=>s[Math.floor(clamp(n)*(.99999*s.length))]
 const exp=Math.exp
 // ASCII foreground palettes for sunlight, reflections and individual windows.
+const copper=Array.from({length:32},(_,j)=>rgb(mix([37,86,104],[160,252,216],j/31)))
+const stone=Array.from({length:32},(_,j)=>rgb(mix([51,68,98],[204,215,222],j/31)))
 const tones=(a,b,count=32)=>Array.from({length:count+1},(_,i)=>rgb(mix(a,b,i/count)))
 const windowPalette=['#ffd37c','#fff3be','#ffba56','#fff7d9','#b6e1ff','#ffcf98']
 const waterColors=tones([68,99,145],[128,204,253])
@@ -66,15 +68,6 @@ const bronze=tones([104,138,165],[255,188,121])
 const seaGlint=tones([169,223,255],[255,177,99])
 const dawnColors=tones([110,154,214],[246,138,127])
  .concat(tones([246,138,127],[255,188,117]).slice(1))
-// Two rows of smaller ASCII characters preserve each foreground cell's contours.
-const foregroundTexture={
- '#':['##','%#'], '%':['%#','#%'], '@':['@%','%@'], 'M':['M#','#M'],
- 'X':['XX','#X'], 'x':['x#','#x'], 'o':['o:','xo'], ':':[':x','x:'],
- ';':[';:','::'], '.':['.:',':.'], ',':[',.','.:'],
- '+':['++',':+'], '*':['*+','+*'], '=':['==','--'], '-':['--','..'],
- '|':['|:','|:'], '/':[':/','/:'], '\\':['\\:',':\\'],
- '[':['[=','[-'], ']':['=]','-]'], "'":["':",".."]
-}
 const vessel=[
  '     i     ',
  '   _[=]__  ',
@@ -85,7 +78,7 @@ export function harbor(canvas){
  const ctx=canvas.getContext('2d')
  const home=canvas.closest('section')
  const gallery=!home
- let W,H,dx,dy,n,m,horizon,sx,mobile,cells,stars,skyGrain,clouds,foreground,backingSpans,seaStart,radius,windows,waterLights,glyphs,inks,levels,glows,dpr,regularFont,detailFont
+ let W,H,dx,dy,n,m,horizon,sx,mobile,cells,stars,skyGrain,clouds,skyline,seaStart,radius,windows,waterLights,glyphs,inks,levels,glows,dpr
  let pointer=null,changed=false
  function track(event){
   if(gallery?!canvas.closest('dialog').open:document.querySelector('dialog[open]'))return
@@ -112,8 +105,7 @@ export function harbor(canvas){
   radius=Math.min(6.7*dy,.057*W)
   canvas.width=Math.ceil(W*dpr);canvas.height=Math.ceil(H*dpr)
   ctx.setTransform(dpr,0,0,dpr,0,0)
-  regularFont='bold '+(dy*1.05)+'px "Courier New",monospace'
-  detailFont='bold '+(dy*.57)+'px "Courier New",monospace'
+  ctx.font='bold '+(dy*1.05)+'px "Courier New",monospace'
   ctx.textBaseline='middle';ctx.textAlign='center'
   glyphs=new Uint8Array(n*m)
   inks=new Array(n*m)
@@ -186,7 +178,7 @@ export function harbor(canvas){
   statue.forEach((line,j)=>{
    for(let i=0;i<line.length;i++){
     let ch=line[i],x=sx+i-17,y=horizon-statue.length+j-3
-    if(ch===' ')continue
+    if(ch===' '){if(j>=15&&i>line.search(/\S/)&&i<line.trimEnd().length)ink(x,y,' ','',0);continue}
     let fire=j<4,base=j>=38,r=R(),edge=i===line.length-1||line[i+1]===' '
     let high=edge||ch==='='||ch==='/'||j<17
     let bright=high?.99:(ch==='@'?.88:ch==='%'?.66:.4)+r*.15
@@ -207,18 +199,15 @@ export function harbor(canvas){
    cell.lamp={on:.02+lamps()*.65,tint:windowPalette[Math.floor(lamps()*windowPalette.length)],power:.79+lamps()*.21}
    windows.push({col,lamp:cell.lamp})
   })
-  // Build opaque spans only where the buildings and statue have ASCII cells.
-  foreground=[]
-  backingSpans=[]
+  // Combine adjacent foreground cells into silhouette spans.
+  skyline=[]
   for(let y=0;y<m;y++){
    let start=-1
    for(let x=0;x<=n;x++){
-    const index=y*n+x
-    if(x<n&&cells[index]){
-     foreground.push(index)
+    if(x<n&&cells[y*n+x]){
      if(start<0)start=x
     }else if(start>=0){
-     backingSpans.push([start*dx,y*dy,(x-start)*dx,dy+.2])
+     skyline.push([start*dx,y*dy,(x-start)*dx,dy+.2])
      start=-1
     }
    }
@@ -251,8 +240,8 @@ export function harbor(canvas){
    ctx.globalAlpha=1
   }
 
-  ctx.fillStyle=rgb(mix([2,5,11],[8,22,35],day))
-  for(const span of backingSpans)ctx.fillRect(...span)
+  ctx.fillStyle=rgb(mix([8,14,25],[14,43,65],day))
+  for(const span of skyline)ctx.fillRect(...span)
  }
  function frame(time){
   changed=false
@@ -262,9 +251,6 @@ export function harbor(canvas){
   const elevation=altitude/H
   const day=wave(.105,.49,elevation)
   const light=wave(-.16,.32,elevation)
-  const copper=tones([37,86,104],[160,252,216],31)
-  const stone=tones([51,68,98],[204,215,222],31)
-  const city=tones([55,76,113],mix([140,169,193],[166,195,224],day),31)
   const above=wave(-.1,.02,elevation)
   const warmth=wave(.38,.095,Math.abs(elevation))*wave(-.15,-.01,elevation)
   const dusk=1-wave(-.075,.113,elevation)
@@ -351,6 +337,7 @@ export function harbor(canvas){
     }
     const halo=above*exp(-d2/spreadSquared)
     if(cell){
+     if(cell.ch===' ')continue
      const side=distX>0?-1:1
      const edge=cells[i+side]?.material!==cell.material
      const rim=edge?halo*.55:0
@@ -380,13 +367,12 @@ export function harbor(canvas){
       color=(granite?stone:copper)[Math.round(31*shade)]
       value=clamp(cell.opacity*(.5+.24*light+.49*incidence)+rim)
       if('#%@'.includes(ch))ch=pick(':+x%#@',value)
-     }else{
-      color=city[Math.round(31*cell.opacity)]
-      if(!cell.pane&&'#XM@%'.includes(ch))ch=pick(':;oxX#M',value)
+     }else if(!cell.pane&&'#XM@%'.includes(ch)){
+      ch=pick(':;oxX#M',value)
      }
      const sunlight=clamp(local*.46+halo*warmth*.54)
      if(edge&&sunlight>.13)color=bronze[Math.round(sunlight*32)]
-     else if(edge&&halo>.4&&day<.5)color='#c7edff'
+     else if(edge&&halo>.4)color='#c7edff'
      write(ch,color,value)
      continue
     }
@@ -417,12 +403,11 @@ export function harbor(canvas){
    }
   }
   paintAtmosphere(t,waterY,day,dusk)
-  paintText(day)
+  paintText()
  }
- function paintText(day){
-  ctx.font=regularFont
+ function paintText(){
   for(let i=0;i<glyphs.length;i++){
-   if(glyphs[i]===32||!levels[i]||(cells[i]&&!glows[i]))continue
+   if(glyphs[i]===32||!levels[i])continue
    ctx.fillStyle=inks[i]
    ctx.globalAlpha=levels[i]/31
    if(glows[i]){
@@ -431,18 +416,6 @@ export function harbor(canvas){
    }
    ctx.fillText(String.fromCharCode(glyphs[i]),(i%n+.5)*dx,(Math.floor(i/n)+.5)*dy)
    if(glows[i]){ctx.shadowBlur=0;ctx.shadowColor='transparent'}
-  }
-  // Draw the fine ASCII texture above the silhouette.
-  ctx.font=detailFont
-  for(const i of foreground){
-   if(glyphs[i]===32||!levels[i]||glows[i])continue
-   const glyph=String.fromCharCode(glyphs[i])
-   const texture=foregroundTexture[glyph]
-   const x=(i%n+.5)*dx,y=Math.floor(i/n)*dy
-   ctx.fillStyle=inks[i]
-   ctx.globalAlpha=clamp(levels[i]/31+day*.12)
-   ctx.fillText(texture?.[0]??glyph.repeat(2),x,y+dy*.24)
-   ctx.fillText(texture?.[1]??glyph.repeat(2),x,y+dy*.74)
   }
   ctx.globalAlpha=1
  }
