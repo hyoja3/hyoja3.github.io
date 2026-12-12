@@ -122,13 +122,15 @@ export function harbor(canvas){
    cells[x+n*y]={ch,color,opacity:clamp(opacity),material}
    if(material==='city'||material==='land'||material==='stone')seaStart[x]=Math.min(seaStart[x],y)
   }
-  // Clear sky has no fixed clouds or horizontal light bands.
+  // Fade the sky characters continuously through the masthead and actual text area.
+  const intro=home?.querySelector?.('.intro')?.getBoundingClientRect()
+  const textEnd=intro?(intro.bottom-canvas.getBoundingClientRect().top)/H:(mobile?.38:.54)
   for(let y=0;y<horizon;y++)for(let x=0;x<n;x++){
    const r=R(),u=x/n,v=y/m
-   const center=mobile?.245:.405
-   const behindName=wave(mobile?.24:.235,mobile?.105:.092,Math.abs(v-center))*(mobile?1:wave(.61,.37,u))
-   const behindMenu=wave(.16,.08,v)
-   const legible=gallery?1:1-.84*Math.max(behindName,behindMenu)
+   const side=mobile?1:wave(.73,.41,u)
+   const behindName=side*wave(textEnd+.19,textEnd-.025,v)
+   const behindMenu=wave(.275,.075,v)
+   const legible=gallery?1:(1-.83*behindName)*(1-.85*behindMenu)
    skyCells[x+y*n]={r,legible,star:r>.995?(r>.9992?'+':r>.998?'*':'.'):null}
   }
   // Two layers of towers, with a tapered One World Trade Center.
@@ -315,21 +317,22 @@ export function harbor(canvas){
      }else if(ring<1){
       // Dense, sharply bounded core. There is no painted disk underneath the letters.
       const flicker=.08*Math.sin(t*1.8+y*.74+x*.4)
-      write(pick('W#%M@@',r+flicker),ring>.83?'#ffb434':sunColor,1,2)
+      write(pick('W#%M@@',r+flicker),ring>.83?'#ffb434':sunColor,1,ring>.42?2:0)
      }else if(ring<1.29){
       if(r<.18)write('.',glint,.35)
      }else{
       const scatter=above*wave(1.25,2.6,ring)*wave(17,1.4,ring)
-      const sunset=warmth*scatter
+      const sunset=warmth*scatter*(.45+.55*legible)
       // Expose the sky by changing ink and character density across the grid.
       const arc=clamp(1-Math.abs(distX)/W)
       const sky=day*(.74+.22*arc+.04*pulse)*legible
       if(sunset>.06&&r<sunset*.9){
        write(pick('..:--=++*',sunset*.75+r*.28),sunsetInk[Math.round(32*sunset)],.42+.47*sunset)
       }else if(sky>.04){
-       const heat=clamp(.72*sky+.31*scatter+.25*r)
-       const ink=scatter>.16?noonInk[Math.round(scatter*32)]:skyTone
-       write(pick('  ..::-=+xX#%MW@',heat),ink,clamp(sky+.12*scatter+.12))
+       const haze=legible*scatter
+       const heat=clamp(.67*sky+.22*haze+.23*r)
+       const ink=haze>.16?noonInk[Math.round(haze*32)]:skyTone
+       write(pick('  ..::-=+xX#%MW@',heat),ink,clamp(sky+.1*haze+.12))
       }else if(scatter>.12&&r<scatter){
        write(pick('..:+=',r),glint,scatter*.73)
       }else if(star&&day<.4){

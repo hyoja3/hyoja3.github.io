@@ -17,6 +17,7 @@ header.solid,header.open{background:color-mix(in srgb,var(--bg) 94%,transparent)
 .bar{height:clamp(80px,10svh,104px);position:relative}
 .logo img{display:block;width:43px}
 nav{gap:clamp(30px,3.5vw,64px);font:1rem var(--mono);color:var(--soft);margin-left:auto}
+header:not(.solid) nav{text-shadow:0 1px 4px var(--bg),0 0 8px var(--bg)}
 nav a{position:relative;padding:12px 0}
 nav a[aria-current]{color:var(--accent)}
 nav a[aria-current]:after{content:"";position:absolute;bottom:1px;left:0;right:0;height:2px;background:currentColor}
