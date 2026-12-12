@@ -1,5 +1,5 @@
 // Responsive ASCII adaptation of ASCII Magic's liberty-harbor-dawn (MIT, art/LICENSE.txt).
-import {noise2,rng,clamp,lerp,smooth} from './art/lib/kit.js'
+import {fbm,noise2,rng,clamp,lerp,smooth} from './art/lib/kit.js'
 import {across} from './art/lib/scene.js'
 const statue=String.raw`      )
      ((
@@ -66,7 +66,8 @@ const windowPalette=['#ffd37c','#fff3be','#ffba56','#fff7d9','#b6e1ff','#ffcf98'
 const waterColors=tones([68,99,145],[128,204,253])
 const bronze=tones([104,138,165],[255,188,121])
 const seaGlint=tones([169,223,255],[255,177,99])
-const sunColors=tones([255,255,216],[255,207,86])
+const dawnColors=tones([110,154,214],[246,138,127])
+ .concat(tones([246,138,127],[255,188,117]).slice(1))
 const vessel=[
  '     i     ',
  '   _[=]__  ',
@@ -77,7 +78,7 @@ export function harbor(canvas){
  const ctx=canvas.getContext('2d')
  const home=canvas.closest('section')
  const gallery=!home
- let W,H,dx,dy,n,m,horizon,sx,mobile,cells,stars,skyGrain,skyline,seaStart,radius,windows,waterLights,glyphs,inks,levels,glows,dpr
+ let W,H,dx,dy,n,m,horizon,sx,mobile,cells,stars,skyGrain,clouds,skyline,seaStart,radius,windows,waterLights,glyphs,inks,levels,glows,dpr
  let pointer=null,changed=false
  function track(event){
   if(gallery?!canvas.closest('dialog').open:document.querySelector('dialog[open]'))return
@@ -101,7 +102,7 @@ export function harbor(canvas){
   n=Math.ceil(W/dx);m=Math.ceil(H/dy)
   horizon=Math.round((mobile?.81:tall?.746:.722)*m)
   sx=Math.round(n*(mobile?.46:.667))
-  radius=Math.min(6.9*dy,.063*W)
+  radius=Math.min(6.7*dy,.057*W)
   canvas.width=Math.ceil(W*dpr);canvas.height=Math.ceil(H*dpr)
   ctx.setTransform(dpr,0,0,dpr,0,0)
   ctx.font='bold '+(dy*1.05)+'px "Courier New",monospace'
@@ -110,7 +111,7 @@ export function harbor(canvas){
   inks=new Array(n*m)
   levels=new Uint8Array(n*m)
   glows=new Uint8Array(n*m)
-  cells=Array(n*m);stars=[];skyGrain=new Float32Array(n*horizon);seaStart=new Int32Array(n).fill(horizon)
+  cells=Array(n*m);stars=[];skyGrain=new Float32Array(n*horizon);clouds=new Float32Array(n*horizon);seaStart=new Int32Array(n).fill(horizon)
   let material
   const R=rng(3)
   const ink=(x,y,ch,color,opacity=1)=>{
@@ -120,7 +121,11 @@ export function harbor(canvas){
   }
   for(let y=0;y<horizon;y++)for(let x=0;x<n;x++){
    const seed=R()
-   skyGrain[x+y*n]=seed
+   const index=x+y*n
+   skyGrain[index]=seed
+   const noise=fbm(x*.022,y*.157+1.7,5,27)
+   const wisp=fbm(x*.014+6,y*.36,4,8)
+   clouds[index]=wave(.41,.77,noise*.75+wisp*.25)*wave(58,14,horizon-y)
    if(seed>.996)stars.push({x:(x+.5)*dx,y:(y+.5)*dy,seed,col:x})
   }
   // Two layers of towers, with a tapered One World Trade Center.
@@ -248,11 +253,12 @@ export function harbor(canvas){
   const warmth=wave(.38,.095,Math.abs(elevation))*wave(-.15,-.01,elevation)
   const dusk=1-wave(-.075,.113,elevation)
   const windowDusk=1-wave(-.055,.19,elevation)
-  const sunColor=sunColors[Math.round(warmth*32)]
-  const solarPalette=tones(mix([188,225,250],[255,139,67],warmth),mix([255,255,240],[255,239,167],warmth))
-  const hazeReach=radius*3.8
+  const sunColor=warmth>.6?'#ffe2a1':'#ffefc6'
   const glint=seaGlint[Math.round(warmth*32)]
-  const spread=radius*3.4
+  const spread=Math.max(radius*3.6,W*.095)
+  const diskSquared=radius*radius
+  const spreadSquared=spread*spread
+  const lightReachSquared=6.25*spreadSquared
   const sunCol=Math.min(n-1,Math.max(0,Math.floor(sunX/dx)))
   const transmission=.35+.65*wave(-radius,radius,seaStart[sunCol]*dy-sunY)
   const ship=Math.round(n-across(t,n*.019,.65,n,35))
@@ -292,6 +298,8 @@ export function harbor(canvas){
   for(let y=0;y<m;y++){
    const py=(y+.5)*dy,a=horizon-y,distY=py-sunY
    const band=wave(30,0,a)
+   const skyHue=wave(35,9,a),horizonWarmth=wave(16,0,a)
+   const ripple=.94+.06*Math.sin(y*.76+t*1.65)
    const fade=wave(.96,.12,-a/(m-horizon))
    for(let x=0;x<n;x++){
     const i=x+n*y,cell=cells[i]
@@ -301,30 +309,31 @@ export function harbor(canvas){
     if(y<horizon&&!cell){
      const bird=birds.get(i)
      if(bird){
-      const color=day>.48||d2<radius*radius?'#173651':'#d5e7f5'
+      const color=day>.48||d2<diskSquared?'#173651':'#d5e7f5'
       write(bird,color,.65+.28*light)
-     }else if(above>.01&&d2<hazeReach*hazeReach){
-      const distance=Math.sqrt(d2)/radius
-      const xFromSun=distX/radius,yFromSun=distY/radius
-      const core=wave(1.22,.65,distance)
-      const falloff=wave(3.8,.63,distance)
-      // Bend rising bands around the sun with two waves at different speeds.
-      const bend=.98*Math.sin(xFromSun*2.4+t*.83)+.52*Math.sin(xFromSun*4.9-t*1.12)
-      const shimmer=wave(-.25,1,Math.sin(yFromSun*10.4+bend+t*2.6))
-      const upwardFade=.34+.66*wave(2.2,-1,yFromSun)
-      const heat=falloff*(.29+.68*shimmer)*upwardFade
+     }else if(above>.01&&d2<lightReachSquared){
       const grain=skyGrain[i]
-      const density=above*clamp(core+.94*heat)
-      if(grain<density){
-       const luminance=clamp(core+.40*heat)
-       const weight=clamp(.08+core*.62+heat*.24+grain*.29)
-       const glyph=pick('.:~-=+*#%&@M',weight)
-       write(glyph,solarPalette[Math.round(luminance*32)],above*clamp(.92*core+.90*heat))
+      if(d2<diskSquared){
+       write(pick('%%#@M',grain),sunColor,.98)
+      }else{
+       // The first pointer-controlled sun used the same glyphs for clouds and sunlight.
+       const halo=above*exp(-d2/spreadSquared)
+       const diffuse=above*exp(-d2/(4*spreadSquared))
+       const cloud=clouds[i]
+       const falloff=wave(lightReachSquared,spreadSquared*.7,d2)
+       const energy=falloff*(halo*(.48+.31*band)+diffuse*(.17+.72*cloud)
+        +.35*above*exp(-d2/(diskSquared*2.6)))*ripple
+       const density=energy+.25*(grain-.5)
+       if(density>.105&&energy>.035){
+        const hue=clamp(.45*skyHue*above+.18*cloud+.48*horizonWarmth*warmth+.48*diffuse+.25*halo)
+        const color=day>.52?glint:dawnColors[Math.floor(hue*64)]
+        write(pick('..::--=++**x#%@@',density*.79),color,energy+.09)
+       }
       }
      }
      continue
     }
-    const halo=above*exp(-d2/(spread*spread))
+    const halo=above*exp(-d2/spreadSquared)
     if(cell){
      if(cell.ch===' ')continue
      const side=distX>0?-1:1
