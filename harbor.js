@@ -1,5 +1,5 @@
 // Responsive ASCII adaptation of ASCII Magic's liberty-harbor-dawn (MIT, art/LICENSE.txt).
-import {fbm,noise2,rng,clamp,lerp,smooth} from './art/lib/kit.js'
+import {noise2,rng,clamp,lerp,smooth} from './art/lib/kit.js'
 import {across} from './art/lib/scene.js'
 const statue=String.raw`      )
      ((
@@ -61,12 +61,12 @@ const exp=Math.exp
 const bg='#080f19'
 // Precompute cool daylight, blue hour and sunset colors for the glyph field.
 const tones=(a,b,count=32)=>Array.from({length:count+1},(_,i)=>rgb(mix(a,b,i/count)))
-const skyCycle=Array.from({length:33},(_,i)=>tones(mix([59,88,140],[75,162,238],i/32),mix([151,173,219],[227,248,255],i/32)))
-const amber=tones([135,136,191],[252,143,108]).concat(tones([252,143,108],[255,212,137]).slice(1))
+const sunsetInk=tones([235,94,53],[255,172,94])
+const windowPalette=['#ffd37c','#fff3be','#ffba56','#fff7d9','#b6e1ff','#ffcf98']
 const waterColors=tones([68,99,145],[128,204,253])
 const bronze=tones([104,138,165],[255,188,121])
 const seaGlint=tones([169,223,255],[255,177,99])
-const sunColors=tones([255,251,222],[255,196,119])
+const sunColors=tones([255,255,249],[255,250,194])
 const vessel=[
  '     i     ',
  '   _[=]__  ',
@@ -76,7 +76,7 @@ const vessel=[
 export function harbor(canvas){
  const ctx=canvas.getContext('2d',{alpha:false})
  const home=canvas.closest('section')
- let W,H,dx,dy,n,m,horizon,sx,mobile,cells,clouds,seaStart,radius,silhouette
+ let W,H,dx,dy,n,m,horizon,sx,mobile,cells,skyCells,seaStart,radius,silhouette,windows,waterLights
  let pointer=null,changed=false
  function track(event){
   const box=canvas.getBoundingClientRect()
@@ -99,12 +99,12 @@ export function harbor(canvas){
   n=Math.ceil(W/dx);m=Math.ceil(H/dy)
   horizon=Math.round((mobile?.81:tall?.746:.722)*m)
   sx=Math.round(n*(mobile?.46:.667))
-  radius=Math.min(6.7*dy,.057*W)
+  radius=Math.min(6.9*dy,.063*W)
   canvas.width=Math.ceil(W*dpr);canvas.height=Math.ceil(H*dpr)
   ctx.setTransform(dpr,0,0,dpr,0,0)
   ctx.font='bold '+(dy*1.05)+'px "Courier New",monospace'
   ctx.textBaseline='middle';ctx.textAlign='center'
-  cells=Array(n*m);clouds=Array(n*horizon);seaStart=new Int32Array(n).fill(horizon)
+  cells=Array(n*m);skyCells=Array(n*horizon);seaStart=new Int32Array(n).fill(horizon)
   let material
   const R=rng(3)
   const ink=(x,y,ch,color,opacity=1)=>{
@@ -112,15 +112,10 @@ export function harbor(canvas){
    cells[x+n*y]={ch,color,opacity:clamp(opacity),material}
    if(material==='city'||material==='land'||material==='stone')seaStart[x]=Math.min(seaStart[x],y)
   }
-  // Keep the noise field stationary as sunlight moves through it.
+  // Clear sky has no fixed clouds or horizontal light bands.
   for(let y=0;y<horizon;y++)for(let x=0;x<n;x++){
-   const u=x/n,v=y/m,a=horizon-y
-   const mask=mobile?wave(44,18,a):Math.max(wave(.43,.69,u),wave(13,0,a),.08)
-   const noise=fbm(x*.022,y*.157+1.7,5,27),wisp=fbm(x*.014+6,y*.36,4,8)
-   const cloud=wave(.41,.77,noise*.75+wisp*.25)*wave(58,14,a)
    const r=R()
-   const star=r>.994&&v>.095&&(!mobile||v>.4||u>.83)&&!(u<.52&&v>.21&&v<.59)
-   clouds[x+y*n]={cloud,mask,r,star:star?r>.9991?'+':r>.998?'*':'.':null}
+   skyCells[x+y*n]={r,star:r>.995?(r>.9992?'+':r>.998?'*':'.'):null}
   }
   // Two layers of towers, with a tapered One World Trade Center.
   material="city"
@@ -134,8 +129,11 @@ export function harbor(canvas){
     if(u>.44||mobile||R()>.2){
      for(let i=0;i<w;i++)for(let k=1;k<=height+spire;k++){
       if(k>height&&i!==Math.floor(w/2))continue
-      const r=R(),lit=r>.83&&(k+i)%2===0
-      ink(x+i,horizon-k,k>height?'|':lit?pick('+*=:o',R()):pick('|#X%M@',r),lit?('#ffbd82'):(layer?'#456288':'#747da2'),lit?.92:(i===0?.94:.3+r*.5))
+      const r=R()
+      const facade=k<=height
+      const grille=facade&&i%2===0&&k%4!==0
+      ink(x+i,horizon-k,!facade?'|':grille?':':pick('|#X%M@',r),layer?'#456288':'#747da2',i===0?.94:.3+r*.5)
+      if(grille&&x+i>=0&&x+i<n&&r<.82)cells[x+i+(horizon-k)*n].pane=true
      }
     }
     x+=w+Math.round(R()*2)
@@ -144,7 +142,12 @@ export function harbor(canvas){
   let tower=Math.round(n*(mobile?.874:.884))
   for(let y=1;y<=34;y++){
    let w=y>26?0:y>24?2:Math.round(5-y/12)
-   for(let i=-w;i<=w;i++)ink(tower+i,horizon-y,w===0?'|':i===-w?'/':i===w?'|':pick('||X##=',R()),i===-w||y===34?'#99b6d9':'#728cba',i===-w?.93:.46+R()*.5)
+   for(let i=-w;i<=w;i++){
+    ink(tower+i,horizon-y,w===0?'|':i===-w?'/':i===w?'|':pick('||X##=',R()),i===-w||y===34?'#99b6d9':'#728cba',i===-w?.93:.46+R()*.5)
+    const cell=cells[tower+i+n*(horizon-y)]
+    if(cell&&Math.abs(i)<w&&i%2===0&&y%5!==0)cell.pane=true
+    if(cell&&y===34)cell.beacon=true
+   }
   }
   for(let x=0;x<n;x++){
    let lit=R()>.63
@@ -173,6 +176,15 @@ export function harbor(canvas){
     ink(x,y,ch,fire?('#ffcb74'):rgb(color),bright)
    }
   })
+  // Assign each office a stable switching time, intensity and lamp color.
+  const lamps=rng(96)
+  windows=[];waterLights=new Float32Array(n)
+  cells.forEach((cell,index)=>{
+   if(!cell.pane)return
+   const col=index%n
+   cell.lamp={on:.02+lamps()*.72,tint:windowPalette[Math.floor(lamps()*windowPalette.length)],power:.74+lamps()*.26}
+   windows.push({col,lamp:cell.lamp})
+  })
   // Group foreground runs so a blue sky never shows through the solid skyline.
   silhouette=[]
   for(let y=0;y<m;y++){
@@ -190,30 +202,55 @@ export function harbor(canvas){
   const [sunX,sunY]=pointer||[W*(mobile?.69:.795),waterY-dy*12]
   const altitude=waterY-sunY
   const elevation=altitude/H
-  const day=wave(.105,.56,elevation)
+  const day=wave(.105,.49,elevation)
   const light=wave(-.16,.32,elevation)
-  const above=wave(-.105,.02,elevation)
+  const above=wave(-.1,.02,elevation)
   const warmth=wave(.38,.095,Math.abs(elevation))*wave(-.15,-.01,elevation)
-  const dusk=1-wave(-.12,.12,elevation)
-  const blues=skyCycle[Math.round(day*32)]
+  const dusk=1-wave(-.075,.113,elevation)
   const sunColor=sunColors[Math.round(warmth*32)]
   const glint=seaGlint[Math.round(warmth*32)]
-  const skyBase=mix([8,15,25],[15,50,89],day)
-  const horizonColor=mix([11,21,38],[41,103,151],day)
+  const skyBase=mix([8,15,25],[49,162,241],day)
+  const horizonColor=mix([14,24,42],[202,239,255],day)
+  const skyEnd=waterY/H
   const atmosphere=ctx.createLinearGradient(0,0,0,H)
   atmosphere.addColorStop(0,rgb(skyBase))
-  atmosphere.addColorStop(waterY/H,rgb(horizonColor))
-  atmosphere.addColorStop(1,bg)
-  const spread=Math.max(radius*3.6,W*.095)
+  atmosphere.addColorStop(skyEnd*.56,rgb(mix([9,17,32],[121,206,255],day)))
+  atmosphere.addColorStop(skyEnd-.001,rgb(horizonColor))
+  atmosphere.addColorStop(skyEnd,rgb(mix([12,26,45],[39,150,203],day)))
+  atmosphere.addColorStop(skyEnd+(1-skyEnd)*.54,rgb(mix([8,17,30],[21,102,155],day)))
+  atmosphere.addColorStop(1,rgb(mix([8,15,25],[11,44,74],day)))
+  const noon=day>.51
+  if(home.classList.contains('noon')!==noon) home.classList.toggle('noon',noon)
+  const spread=radius*3.9
   const disk2=radius*radius
   const sunCol=Math.min(n-1,Math.max(0,Math.floor(sunX/dx)))
   const transmission=.35+.65*wave(-radius,radius,seaStart[sunCol]*dy-sunY)
   const ship=Math.round(n-across(t,n*.019,.65,n,35))
   const keel=horizon+Math.max(7,Math.round((m-horizon)*.38))
   ctx.globalAlpha=1;ctx.fillStyle=atmosphere;ctx.fillRect(0,0,W,H)
-  if(day>0){
-   ctx.fillStyle=bg;ctx.globalAlpha=day*.84
-   for(const [x,y,w,h] of silhouette)ctx.fillRect(x,y,w,h)
+  // Clip to the horizon. The glowing atmosphere and solid disk have separate contrast ranges.
+  if(sunY-radius<waterY||above>0){
+   ctx.save()
+   ctx.beginPath();ctx.rect(0,0,W,waterY);ctx.clip()
+   const glow=ctx.createRadialGradient(sunX,sunY,0,sunX,sunY,spread)
+   const tint=mix([255,255,235],[255,106,39],warmth).join(',')
+   for(const [p,a] of [[0,.54],[.26,.38],[.5,.13],[1,0]])glow.addColorStop(p,'rgba('+tint+','+a*above+')')
+   ctx.fillStyle=glow;ctx.fillRect(sunX-spread,sunY-spread,spread*2,spread*2)
+   const solar=ctx.createLinearGradient(0,sunY-radius,0,sunY+radius)
+   solar.addColorStop(0,rgb(mix([255,255,215],[255,225,119],warmth)))
+   solar.addColorStop(1,rgb(mix([255,225,107],[255,134,42],warmth)))
+   ctx.fillStyle=solar;ctx.beginPath();ctx.arc(sunX,sunY,radius,0,Math.PI*2);ctx.fill()
+   ctx.restore()
+  }
+  // Mask both sky and sun with opaque copper, granite and building silhouettes.
+  ctx.fillStyle=rgb(mix([7,14,26],[14,42,62],day))
+  for(const [x,y,w,h] of silhouette)ctx.fillRect(x,y,w,h)
+  waterLights.fill(0)
+  if(dusk>0){
+   for(const {col,lamp} of windows){
+    const strength=lamp.power*wave(lamp.on,lamp.on+.23,dusk)
+    waterLights[col]+=.13*strength
+   }
   }
   const draw=(x,y,ch,c,a)=>{
    ctx.globalAlpha=clamp(a);ctx.fillStyle=c;ctx.fillText(ch,x,y)
@@ -229,13 +266,13 @@ export function harbor(canvas){
   // The sunset is centered on the light, independent of the statue and skyline.
   const horiz=new Float32Array(n)
   for(let x=0;x<n;x++){
-   const distance=((x+.5)*dx-sunX)/Math.max(W*.205,radius*3)
+   const distance=((x+.5)*dx-sunX)/Math.max(W*.125,radius*2.7)
    horiz[x]=warmth*exp(-distance*distance)
   }
   // Each location resolves to one glyph. Foreground geometry eclipses the sun.
   for(let y=0;y<m;y++){
    const py=(y+.5)*dy,a=horizon-y,distY=py-sunY
-   const band=wave(30,0,a),haze=wave(0,horizon,y)
+   const band=wave(30,0,a)
    const fade=wave(.96,.12,-a/(m-horizon))
    for(let x=0;x<n;x++){
     const px=(x+.5)*dx,i=x+n*y,distX=px-sunX
@@ -246,15 +283,26 @@ export function harbor(canvas){
      const side=distX>0?-1:1
      const edge=cells[i+side]?.material!==cell.material
      const flame=cell.material==='fire'
-     const windowLight=cell.color==='#ffbd82'
      const rim=edge?halo*.63:0
      const local=horiz[x]*band
      let value=cell.opacity*(.48+.43*light+.27*halo)+rim
      let color=cell.color
      if(flame)value=.98
-     else if(windowLight){
-      value=.37+.54*dusk+.28*warmth
-      color=day>.32?'#b1c8e6':dusk>.58?'#f9d6a0':'#9db2d4'
+     else if(cell.beacon&&dusk>.4){
+      draw(px,py,'*','#ff705b',.85+.15*Math.cos(t*2));continue
+     }else if(cell.lamp){
+      const lamp=cell.lamp
+      const amount=wave(lamp.on,lamp.on+.23,dusk)
+      if(amount>.04){
+       const w=dx*.64,h=dy*.52
+       ctx.fillStyle=lamp.tint
+       ctx.globalAlpha=amount*.18
+       ctx.fillRect(px-dx*.76,py-dy*.48,dx*1.52,dy*.96)
+       ctx.globalAlpha=amount*lamp.power
+       ctx.fillRect(px-w/2,py-h/2,w,h)
+       draw(px,py,':',lamp.tint,amount*.83)
+       continue
+      }
      }else if(edge||cell.material==='stone'||cell.material==='land'){
       const sunlight=clamp(local*.68+halo*warmth*.6)
       if(sunlight>.06)color=bronze[Math.round(sunlight*32)]
@@ -265,32 +313,31 @@ export function harbor(canvas){
      continue
     }
     if(y<horizon){
-     if(birds.has(i)){draw(px,py,birds.get(i),halo>.7?'#3d566f':'#d5e7f5',.58+.36*light);continue}
-     const {mask,cloud,r,star}=clouds[i]
+     if(birds.has(i)){draw(px,py,birds.get(i),day>.43||halo>.7?'#183553':'#d5e7f5',.58+.36*light);continue}
+     const {r,star}=skyCells[i]
      if(d2<disk2){
       draw(px,py,pick('%%#@M',r),sunColor,.98)
       continue
      }
-     const diffuse=above*exp(-d2/(spread*spread*4))
-     const hot=horiz[x]*(.65*band+.43*halo+.29*diffuse+cloud*.39)
-     const cloudLight=cloud*(.1+.25*light+.36*diffuse)
-     const skyLight=day*(.16+.14*haze)+band*(.075+.1*light)
-     const energy=mask*(cloudLight+skyLight)+hot*.47+halo*.39
-        +diffuse*(.11+cloud*.49)+.22*above*exp(-d2/(disk2*2.6))
-     const val=energy+.23*(r-.5)
-     if(val>.108){
-      const shade=clamp(.44*haze+.66*cloud+.55*halo)
-      const blue=blues[Math.round(shade*32)]
-      const ink=hot>.12?amber[Math.round(clamp(hot)*64)]:blue
-      draw(px,py,pick('..::--=++**x#%@@',val*.8),ink,energy+.075)
-     }else if(star&&day<.9)draw(px,py,star,'#bcd6ff',(.44+.22*dusk+.24*Math.sin(t*1.4+x))*(1-day))
+     // The only illuminated characters in the sky travel with the sun.
+     const ring=d2/disk2
+     if(ring<16&&above>0){
+      const falloff=wave(1,1.62,ring)*wave(16,1,ring)
+      const intensity=above*falloff
+      if(r<.9*intensity){
+       const ink=warmth>.2?sunsetInk[Math.round(32*intensity)]: '#fff9cd'
+       draw(px,py,pick('..:-=+',intensity*(.4+.59*r)),ink,intensity*(.27+.47*warmth))
+      }
+     }else if(star&&day<.4){
+      draw(px,py,star,'#bcd6ff',(.44+.22*dusk+.24*Math.sin(t*1.4+x))*wave(.4,0,day))
+     }
      continue
     }
     const u=x-ship,v=y-keel
     if(v>=-3&&v<=0&&u>=0&&u<11){
      const ch=vessel[v+3][u]
      if(ch&&ch!==' '){
-      const c=v===0?'#84a7bd':ch===':'?glint:'#b3c8d6'
+      const c=day>.55?'#093653':v===0?'#84a7bd':ch===':'?glint:'#b3c8d6'
       draw(px,py,ch,c,.58+.31*light+.18*halo)
       continue
      }
@@ -303,10 +350,12 @@ export function harbor(canvas){
     const path=exp(-(waveX*waveX)/(44-a*9+Math.max(0,altitude)/dy*1.6))*transmission*above
     const shade=1-.74*exp(-((x-sx)**2)/(400-a*16))
     const water=(.66*q+.34*rip)*fade*shade*(.51+.48*light)
-    const k=water+(.43+.57*rip)*(path*.58*fade+halo*.35+reflection*.28+trail*.52)
+    const col=Math.round(x+2.8*(rip-.5))
+    const lamps=(waterLights[col]||0)*exp(a*.12)*Math.max(0,q*1.8-.65)*dusk
+    const k=water+lamps*.6+(.43+.57*rip)*(path*.58*fade+halo*.35+reflection*.28+trail*.52)
     if(k<.19)continue
-    const sea=waterColors[Math.round(clamp(light*.6+day*.3+q*.12)*32)]
-    const color=trail>.24?'#95b9d2':path>.28||halo>.45||reflection>.5?path>.76?sunColor:glint:q>.74&&a>-7&&horiz[x]>.36?glint:sea
+    const sea=day>.6&&q>.57?'#bbf1ff':waterColors[Math.round(clamp(light*.6+day*.3+q*.12)*32)]
+    const color=trail>.24?'#95b9d2':lamps>.1?'#ffc573':path>.28||halo>.45||reflection>.5?path>.76?sunColor:glint:q>.74&&a>-7&&horiz[x]>.36?glint:sea
     draw(px,py,pick(' ..:--=~++#%@',k),color,k*1.17)
    }
   }

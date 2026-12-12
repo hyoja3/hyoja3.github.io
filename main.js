@@ -1,4 +1,4 @@
-import {harbor} from './harbor.js?v=4'
+import {harbor} from './harbor.js?v=5'
 import create,{meta} from './art/pieces/liberty-harbor-dawn.js'
 const $=s=>document.querySelector(s)
 const header=$('header'),menu=$('#menu'),dialog=$('dialog')
