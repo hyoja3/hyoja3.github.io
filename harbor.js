@@ -58,14 +58,10 @@ const rgb=a=>'rgb('+a.join(',')+')'
 const wave=(a,b,t)=>smooth(clamp((t-a)/(b-a)))
 const pick=(s,n)=>s[Math.floor(clamp(n)*(.99999*s.length))]
 const exp=Math.exp
-// All visible light is ink from printable ASCII characters, on a transparent canvas.
+// ASCII foreground palettes for sunlight, reflections and individual windows.
 const copper=Array.from({length:32},(_,j)=>rgb(mix([37,86,104],[160,252,216],j/31)))
 const stone=Array.from({length:32},(_,j)=>rgb(mix([51,68,98],[204,215,222],j/31)))
-// Precompute cool daylight, blue hour and sunset colors for the glyph field.
 const tones=(a,b,count=32)=>Array.from({length:count+1},(_,i)=>rgb(mix(a,b,i/count)))
-const sunsetInk=tones([152,77,90],[255,162,69])
-const skyBlue=tones([59,175,255],[192,238,255])
-const noonInk=tones([115,217,255],[255,254,194])
 const windowPalette=['#ffd37c','#fff3be','#ffba56','#fff7d9','#b6e1ff','#ffcf98']
 const waterColors=tones([68,99,145],[128,204,253])
 const bronze=tones([104,138,165],[255,188,121])
@@ -81,7 +77,7 @@ export function harbor(canvas){
  const ctx=canvas.getContext('2d')
  const home=canvas.closest('section')
  const gallery=!home
- let W,H,dx,dy,n,m,horizon,sx,mobile,cells,skyCells,seaStart,radius,windows,waterLights,glyphs,inks,levels,glows,dpr
+ let W,H,dx,dy,n,m,horizon,sx,mobile,cells,stars,skyline,seaStart,radius,windows,waterLights,glyphs,inks,levels,glows,dpr
  let pointer=null,changed=false
  function track(event){
   if(gallery?!canvas.closest('dialog').open:document.querySelector('dialog[open]'))return
@@ -114,7 +110,7 @@ export function harbor(canvas){
   inks=new Array(n*m)
   levels=new Uint8Array(n*m)
   glows=new Uint8Array(n*m)
-  cells=Array(n*m);skyCells=Array(n*horizon);seaStart=new Int32Array(n).fill(horizon)
+  cells=Array(n*m);stars=[];seaStart=new Int32Array(n).fill(horizon)
   let material
   const R=rng(3)
   const ink=(x,y,ch,color,opacity=1)=>{
@@ -122,16 +118,9 @@ export function harbor(canvas){
    cells[x+n*y]={ch,color,opacity:clamp(opacity),material}
    if(material==='city'||material==='land'||material==='stone')seaStart[x]=Math.min(seaStart[x],y)
   }
-  // Fade the sky characters continuously through the masthead and actual text area.
-  const intro=home?.querySelector?.('.intro')?.getBoundingClientRect()
-  const textEnd=intro?(intro.bottom-canvas.getBoundingClientRect().top)/H:(mobile?.38:.54)
   for(let y=0;y<horizon;y++)for(let x=0;x<n;x++){
-   const r=R(),u=x/n,v=y/m
-   const side=mobile?1:wave(.73,.41,u)
-   const behindName=side*wave(textEnd+.19,textEnd-.025,v)
-   const behindMenu=wave(.275,.075,v)
-   const legible=gallery?1:(1-.83*behindName)*(1-.85*behindMenu)
-   skyCells[x+y*n]={r,legible,star:r>.995?(r>.9992?'+':r>.998?'*':'.'):null}
+   const seed=R()
+   if(seed>.996)stars.push({x:(x+.5)*dx,y:(y+.5)*dy,seed,col:x})
   }
   // Two layers of towers, with a tapered One World Trade Center.
   material="city"
@@ -204,7 +193,64 @@ export function harbor(canvas){
    cell.lamp={on:.02+lamps()*.72,tint:windowPalette[Math.floor(lamps()*windowPalette.length)],power:.74+lamps()*.26}
    windows.push({col,lamp:cell.lamp})
   })
+  // Combine adjacent foreground cells into silhouette spans.
+  skyline=[]
+  for(let y=0;y<m;y++){
+   let start=-1
+   for(let x=0;x<=n;x++){
+    if(x<n&&cells[y*n+x]){
+     if(start<0)start=x
+    }else if(start>=0){
+     skyline.push([start*dx,y*dy,(x-start)*dx,dy+.2])
+     start=-1
+    }
+   }
+  }
   release()
+ }
+ function paintAtmosphere({t,waterY,sunX,sunY,day,dusk,warmth,above}){
+  const waterline=waterY/H
+  const atmosphere=ctx.createLinearGradient(0,0,0,H)
+  atmosphere.addColorStop(0,rgb(mix([7,13,25],[36,143,223],day)))
+  atmosphere.addColorStop(waterline*.5,rgb(mix([10,18,34],[86,176,234],day)))
+  atmosphere.addColorStop(waterline,rgb(mix([20,32,55],[173,222,247],day)))
+  atmosphere.addColorStop(Math.min(1,waterline+.01),rgb(mix([14,26,46],[36,122,173],day)))
+  atmosphere.addColorStop(1,rgb(mix([8,15,25],[12,37,62],day)))
+  ctx.globalAlpha=1
+  ctx.fillStyle=atmosphere
+  ctx.fillRect(0,0,W,H)
+
+  const starlight=wave(.32,0,day)*(.36+.64*dusk)
+  if(starlight>.01){
+   ctx.fillStyle='#c2d8ff'
+   for(const star of stars){
+    ctx.globalAlpha=starlight*(.38+.2*Math.sin(t*1.3+star.col))
+    ctx.beginPath()
+    ctx.arc(star.x,star.y,star.seed>.999?.95:.55,0,Math.PI*2)
+    ctx.fill()
+   }
+   ctx.globalAlpha=1
+  }
+
+  if(above>0){
+   // A continuous radial falloff joins the bright center to the surrounding light.
+   const spread=radius*4.6
+   const sunlight=ctx.createRadialGradient(sunX,sunY,0,sunX,sunY,spread)
+   const core=mix([255,255,246],[255,238,169],warmth)
+   const rim=mix([255,251,225],[255,191,94],warmth)
+   const haze=mix([235,246,255],[255,116,54],warmth)
+   for(const [distance,color,opacity] of [
+    [0,core,1],[.52,core,.98],[.79,rim,.89],[1.05,rim,.56],
+    [1.35,haze,.32],[2,haze,.19],[3.15,haze,.075],[4.6,haze,0]
+   ]){
+    sunlight.addColorStop(distance/4.6,'rgba('+color.join(',')+','+opacity*above+')')
+   }
+   ctx.fillStyle=sunlight
+   ctx.fillRect(0,0,W,waterY)
+  }
+
+  ctx.fillStyle=rgb(mix([8,14,25],[14,43,65],day))
+  for(const span of skyline)ctx.fillRect(...span)
  }
  function frame(time){
   changed=false
@@ -220,7 +266,6 @@ export function harbor(canvas){
   const sunColor=sunColors[Math.round(warmth*32)]
   const glint=seaGlint[Math.round(warmth*32)]
   const spread=radius*3.4
-  const disk2=radius*radius
   const sunCol=Math.min(n-1,Math.max(0,Math.floor(sunX/dx)))
   const transmission=.35+.65*wave(-radius,radius,seaStart[sunCol]*dy-sunY)
   const ship=Math.round(n-across(t,n*.019,.65,n,35))
@@ -234,7 +279,7 @@ export function harbor(canvas){
     waterLights[col]+=.28*strength
    }
   }
-  // Resolve the entire frame before painting it. No cell has a background or a second glyph.
+  // Resolve the harbor characters before compositing them over the animated sky.
   let index=0
   const write=(ch,color,alpha,glow=0)=>{
    glyphs[index]=ch.charCodeAt(0)
@@ -260,15 +305,15 @@ export function harbor(canvas){
   for(let y=0;y<m;y++){
    const py=(y+.5)*dy,a=horizon-y,distY=py-sunY
    const band=wave(30,0,a)
-   const skyTone=skyBlue[Math.round(32*clamp(y/horizon))]
-   const pulse=Math.sin(t*.55+y*.28)
    const fade=wave(.96,.12,-a/(m-horizon))
    for(let x=0;x<n;x++){
-    const px=(x+.5)*dx,i=x+n*y,distX=px-sunX
+    const i=x+n*y,cell=cells[i]
+    const bird=cell?null:birds.get(i)
+    if(y<horizon&&!cell&&!bird)continue
+    const distX=(x+.5)*dx-sunX
     index=i
     const d2=distX*distX+distY*distY
     const halo=above*exp(-d2/(spread*spread))
-    const cell=cells[i]
     if(cell){
      if(cell.ch===' ')continue
      const side=distX>0?-1:1
@@ -310,35 +355,8 @@ export function harbor(canvas){
      continue
     }
     if(y<horizon){
-     const {r,star,legible}=skyCells[i]
-     const ring=d2/disk2
-     if(birds.has(i)){
-      write(birds.get(i),ring<1?'#913d17':'#fff4cf',.8+.2*light)
-     }else if(ring<1){
-      // Dense, sharply bounded core. There is no painted disk underneath the letters.
-      const flicker=.08*Math.sin(t*1.8+y*.74+x*.4)
-      write(pick('W#%M@@',r+flicker),ring>.83?'#ffb434':sunColor,1,ring>.42?2:0)
-     }else if(ring<1.29){
-      if(r<.18)write('.',glint,.35)
-     }else{
-      const scatter=above*wave(1.25,2.6,ring)*wave(17,1.4,ring)
-      const sunset=warmth*scatter*(.45+.55*legible)
-      // Expose the sky by changing ink and character density across the grid.
-      const arc=clamp(1-Math.abs(distX)/W)
-      const sky=day*(.74+.22*arc+.04*pulse)*legible
-      if(sunset>.06&&r<sunset*.9){
-       write(pick('..:--=++*',sunset*.75+r*.28),sunsetInk[Math.round(32*sunset)],.42+.47*sunset)
-      }else if(sky>.04){
-       const haze=legible*scatter
-       const heat=clamp(.67*sky+.22*haze+.23*r)
-       const ink=haze>.16?noonInk[Math.round(haze*32)]:skyTone
-       write(pick('  ..::-=+xX#%MW@',heat),ink,clamp(sky+.1*haze+.12))
-      }else if(scatter>.12&&r<scatter){
-       write(pick('..:+=',r),glint,scatter*.73)
-      }else if(star&&day<.4){
-       write(star,'#bcd6ff',(.44+.22*dusk+.24*Math.sin(t*1.4+x))*wave(.4,0,day))
-      }
-     }
+     const color=day>.48||halo>.75?'#173651':'#d5e7f5'
+     write(bird,color,.65+.28*light)
      continue
     }
     const u=x-ship,v=y-keel
@@ -367,11 +385,10 @@ export function harbor(canvas){
     write(pick(' ..:--=~++#%@',k),color,k*1.17)
    }
   }
+  paintAtmosphere({t,waterY,sunX,sunY,day,dusk,warmth,above})
   paintText()
  }
  function paintText(){
-  ctx.clearRect(0,0,W,H)
-  // The only drawing operation in either view is fillText.
   for(let i=0;i<glyphs.length;i++){
    if(glyphs[i]===32||!levels[i])continue
    ctx.fillStyle=inks[i]
