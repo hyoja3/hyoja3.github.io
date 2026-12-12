@@ -85,7 +85,7 @@ export function harbor(canvas){
  const ctx=canvas.getContext('2d')
  const home=canvas.closest('section')
  const gallery=!home
- let W,H,dx,dy,n,m,horizon,sx,mobile,cells,stars,skyGrain,clouds,foreground,seaStart,radius,windows,waterLights,glyphs,inks,levels,glows,dpr,regularFont,detailFont
+ let W,H,dx,dy,n,m,horizon,sx,mobile,cells,stars,skyGrain,clouds,foreground,backingSpans,seaStart,radius,windows,waterLights,glyphs,inks,levels,glows,dpr,regularFont,detailFont
  let pointer=null,changed=false
  function track(event){
   if(gallery?!canvas.closest('dialog').open:document.querySelector('dialog[open]'))return
@@ -207,8 +207,22 @@ export function harbor(canvas){
    cell.lamp={on:.02+lamps()*.65,tint:windowPalette[Math.floor(lamps()*windowPalette.length)],power:.79+lamps()*.21}
    windows.push({col,lamp:cell.lamp})
   })
+  // Build opaque spans only where the buildings and statue have ASCII cells.
   foreground=[]
-  cells.forEach((_cell,index)=>foreground.push(index))
+  backingSpans=[]
+  for(let y=0;y<m;y++){
+   let start=-1
+   for(let x=0;x<=n;x++){
+    const index=y*n+x
+    if(x<n&&cells[index]){
+     foreground.push(index)
+     if(start<0)start=x
+    }else if(start>=0){
+     backingSpans.push([start*dx,y*dy,(x-start)*dx,dy+.2])
+     start=-1
+    }
+   }
+  }
   release()
  }
  function paintAtmosphere(t,waterY,day,dusk){
@@ -237,6 +251,8 @@ export function harbor(canvas){
    ctx.globalAlpha=1
   }
 
+  ctx.fillStyle=rgb(mix([2,5,11],[8,22,35],day))
+  for(const span of backingSpans)ctx.fillRect(...span)
  }
  function frame(time){
   changed=false
@@ -246,10 +262,9 @@ export function harbor(canvas){
   const elevation=altitude/H
   const day=wave(.105,.49,elevation)
   const light=wave(-.16,.32,elevation)
-  // Darker daytime ink keeps the same ASCII silhouettes legible against blue.
-  const copper=tones(mix([37,86,104],[6,35,39],day),mix([160,252,216],[21,104,87],day),31)
-  const stone=tones(mix([51,68,98],[9,27,48],day),mix([204,215,222],[49,76,99],day),31)
-  const city=tones(mix([55,76,113],[5,23,40],day),mix([140,169,193],[21,54,76],day),31)
+  const copper=tones([37,86,104],[160,252,216],31)
+  const stone=tones([51,68,98],[204,215,222],31)
+  const city=tones([55,76,113],mix([140,169,193],[166,195,224],day),31)
   const above=wave(-.1,.02,elevation)
   const warmth=wave(.38,.095,Math.abs(elevation))*wave(-.15,-.01,elevation)
   const dusk=1-wave(-.075,.113,elevation)
@@ -417,7 +432,7 @@ export function harbor(canvas){
    ctx.fillText(String.fromCharCode(glyphs[i]),(i%n+.5)*dx,(Math.floor(i/n)+.5)*dy)
    if(glows[i]){ctx.shadowBlur=0;ctx.shadowColor='transparent'}
   }
-  // The statue and skyline have no backing shapes. Texture is drawn as type.
+  // Draw the fine ASCII texture above the silhouette.
   ctx.font=detailFont
   for(const i of foreground){
    if(glyphs[i]===32||!levels[i]||glows[i])continue
@@ -425,7 +440,7 @@ export function harbor(canvas){
    const texture=foregroundTexture[glyph]
    const x=(i%n+.5)*dx,y=Math.floor(i/n)*dy
    ctx.fillStyle=inks[i]
-   ctx.globalAlpha=clamp(levels[i]/31+day*.48)
+   ctx.globalAlpha=clamp(levels[i]/31+day*.12)
    ctx.fillText(texture?.[0]??glyph.repeat(2),x,y+dy*.24)
    ctx.fillText(texture?.[1]??glyph.repeat(2),x,y+dy*.74)
   }
