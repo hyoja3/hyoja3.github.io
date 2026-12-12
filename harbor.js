@@ -178,7 +178,7 @@ export function harbor(canvas){
   statue.forEach((line,j)=>{
    for(let i=0;i<line.length;i++){
     let ch=line[i],x=sx+i-17,y=horizon-statue.length+j-3
-    if(ch===' '){if(j>=15&&i>line.search(/\S/)&&i<line.trimEnd().length)ink(x,y,' ','',0);continue}
+    if(ch===' ')continue
     let fire=j<4,base=j>=38,r=R(),edge=i===line.length-1||line[i+1]===' '
     let high=edge||ch==='='||ch==='/'||j<17
     let bright=high?.99:(ch==='@'?.88:ch==='%'?.66:.4)+r*.15
