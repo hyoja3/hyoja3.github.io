@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#080f19">
 <meta name="description" content="Jaehyoung Park, a Computer Science undergraduate at Stony Brook University studying 3D and 4D vision, computer graphics, and generative AI.">
 <title>Jaehyoung Park | Computer Science</title>
-<link rel="stylesheet" href="./style.css?v=11">
+<link rel="stylesheet" href="./style.css?v=12">
 <link rel="icon" href="./jp.svg">
 <script type="module" src="./main.js?v=11"></script>
 </head>
@@ -90,55 +90,64 @@
 <div class="filters" role="group" aria-label="Filter projects"><button data-group="all" aria-pressed="true">All</button><button data-group="research" aria-pressed="false">Research</button><button data-group="software" aria-pressed="false">Software</button><button data-group="design" aria-pressed="false">Design</button></div></div>
 <div class="work">
 <details data-group="research" open>
-<summary><small>2026 · arXiv preprint</small><h3>Think as Needed: Geometry-Driven Adaptive Perception for Autonomous Driving</h3><span class="abstract">A driving perception model that adjusts how much computation it uses based on how the scene changes.</span></summary>
-<div><h4>My contributions</h4>
-<ul><li>Explored how to represent interactions between objects on a Grassmann manifold.</li>
-<li>Helped implement the first version of the geometric interaction module.</li>
-<li>Ran experiments and tested the model to validate its predictions.</li></ul>
+<summary><small>2026 · arXiv preprint</small><h3>Think as Needed: Geometry-Driven Adaptive Perception for Autonomous Driving</h3><span class="abstract">An adaptive perception model that adjusts its compute budget as driving scenes change.</span></summary>
+<div>
+<ul>
+<li>Implemented components of the Grassmann-based module that models interactions between detected objects.</li>
+<li>Tested the adaptive perception model and validated its predictions across driving scenarios.</li>
+</ul>
 <a href="https://arxiv.org/abs/2605.10117">Read on arXiv</a>
 </div></details>
 <details data-group="research" open>
-<summary><small>Ongoing research</small><h3>Topology-Aware Point Cloud Robustness</h3><span class="abstract">A study of how 3D classifiers respond when a contiguous region of an object goes missing.</span></summary>
-<div><h4>My contributions</h4>
-<ul><li>Benchmarked DGCNN on ModelNet-C. Accuracy fell from 92.6% on clean data to 64.1% at local dropout level 4.</li>
-<li>Implemented a persistent homology module to capture connected components and loops.</li>
-<li>Verified that gradients pass through the module during training.</li></ul>
+<summary><small>Ongoing research</small><h3>Topology-Aware Point Cloud Robustness</h3><span class="abstract">A study of how 3D object classifiers handle missing regions in point clouds.</span></summary>
+<div>
+<ul>
+<li>Designed experiments that remove contiguous regions from point clouds and measure the effect on classification.</li>
+<li>Implemented a persistent homology module to extract topological features from partial point clouds.</li>
+</ul>
 </div></details>
 <details data-group="research" open>
-<summary><small>2026 · GMTCK AI Week poster</small><h3>Ai4Nano-Industry</h3><span class="abstract">An investigation into faster ways to simulate semiconductor devices for six-transistor SRAM cells.</span></summary>
-<div><h4>My contributions</h4>
-<ul><li>Evaluated ViennaPS as a way to generate device geometries and simulation data.</li>
-<li>Explored time-conditioned Fourier neural operators for predicting physical fields.</li>
-<li>Helped define the model inputs and design the simulation data pipeline.</li></ul>
+<summary><small>2026 · GMTCK AI Week poster</small><h3>Ai4Nano-Industry</h3><span class="abstract">An AI surrogate for semiconductor device simulation in six-transistor SRAM cells.</span></summary>
+<div>
+<ul>
+<li>Designed the simulation data workflow for generating device geometries and preparing model inputs.</li>
+<li>Specified the input representation for a time-conditioned Fourier neural operator to predict device behavior.</li>
+</ul>
 </div></details>
 <details data-group="research" open>
-<summary><small>2026 · Network security</small><h3>TER-IDS</h3><span class="abstract">A lightweight intrusion detector that revisits normal traffic samples the model recently ranked as high risk.</span></summary>
-<div><h4>My contributions</h4>
-<ul><li>Designed the tail-exit replay algorithm and a ranking penalty based on a reference model.</li>
-<li>Implemented the training and evaluation pipeline for two model sizes.</li>
-<li>Ran ablation studies to isolate the effects of sample selection and the ranking penalty.</li>
-<li>Analyzed detection accuracy and inference speed, and wrote the research paper.</li></ul>
+<summary><small>2026 · Network security</small><h3>TER-IDS</h3><span class="abstract">A lightweight intrusion detection model that learns from normal traffic samples it previously flagged as high risk.</span></summary>
+<div>
+<ul>
+<li>Designed the tail-exit replay algorithm and a ranking penalty for intrusion detection.</li>
+<li>Implemented the end-to-end training and evaluation pipeline for the TER-IDS model.</li>
+<li>Conducted ablation studies and evaluated detection performance and inference speed.</li>
+<li>Wrote the research paper.</li>
+</ul>
 </div></details>
 <details data-group="design" open>
-<summary><small>Kia PBV · Vehicle concept</small><h3>PV5 Delivery Mate · 덜어드림</h3><span class="abstract">A PV5 Cargo concept that brings parcels to the rear of the van so drivers spend less time climbing inside.</span></summary>
-<div><h4>My contributions</h4>
-<ul><li>Planned how the reversible conveyor, rear lift, and folding slide would work together during deliveries.</li>
-<li>Defined the tablet display for parcel counts, delivery zones, and load balance.</li>
-<li>Specified warnings for parcels left on board and uneven cargo distribution.</li></ul>
+<summary><small>Kia PBV · Vehicle concept</small><h3>PV5 Delivery Mate · 덜어드림</h3><span class="abstract">A delivery vehicle concept for the Kia PV5 Cargo that streamlines parcel handling.</span></summary>
+<div>
+<ul>
+<li>Built the 3D model for the PV5 Cargo conversion.</li>
+<li>Used the model to visualize component placement and show how parcels move through the vehicle.</li>
+</ul>
 </div></details>
 <details data-group="software" open>
-<summary><small>Hyundai Pleos · In-car application</small><h3>SAEROK · 새록</h3><span class="abstract">A driving journal that turns familiar routes into branches of a bonsai tree. Drivers can revisit past trips after parking.</span></summary>
-<div><h4>My contributions</h4>
-<ul><li>Designed the growth rules that turn a first visit into a bud and repeated trips into thicker branches.</li>
-<li>Mapped seasonal visits to blossoms, leaves, fruit, and snow.</li>
-<li>Planned the transition from a route map to a 3D tree with selectable trip histories.</li></ul>
+<summary><small>Hyundai Pleos · In-car application</small><h3>SAEROK · 새록</h3><span class="abstract">An in-car driving journal that turns recurring routes into an interactive 3D bonsai.</span></summary>
+<div>
+<ul>
+<li>Built the application prototype and adapted it for Hyundai’s Pleos Connect environment.</li>
+<li>Designed and implemented the front end and developed the application back end.</li>
+</ul>
 </div></details>
 <details data-group="software" open>
 <summary><small>CSE 316 · Full-stack application</small><h3>Shifty</h3><span class="abstract">A shift scheduling app for managers and employees built with React, TypeScript, Express, and MySQL.</span></summary>
-<div><h4>My contributions</h4>
-<ul><li>Built the monthly schedule view for managers.</li>
-<li>Integrated shift requests and notifications into the scheduling workflow.</li>
-<li>Implemented the employee promotion flow.</li></ul>
+<div>
+<ul>
+<li>Built the monthly scheduling dashboard for managers.</li>
+<li>Implemented shift-request and notification workflows for managers and employees.</li>
+<li>Added manager controls for updating employee roles.</li>
+</ul>
 </div></details>
 </div>
 </section>
