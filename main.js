@@ -1,14 +1,13 @@
-import {harbor} from './harbor.js'
+import {harbor} from './harbor.js?v=2'
 import create,{meta} from './art/pieces/liberty-harbor-dawn.js'
 const $=s=>document.querySelector(s)
-const header=$('header'),menu=$('#menu'),dialog=$('dialog'),theme=$('#theme')
+const header=$('header'),menu=$('#menu'),dialog=$('dialog')
 const sections=[...document.querySelectorAll('main>section')]
 const links=[...document.querySelectorAll('nav a')]
 const scene=harbor($('#harbor'))
 const art=$('#original'),ctx=art.getContext('2d')
 art.width=meta.cols*10;art.height=meta.rows*10
-let original,elapsed=0,last=0,prev=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches,light=false
-try{light=localStorage.getItem('jp-theme')==='light'}catch{}
+let original,elapsed=0,last=0,prev=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches
 function icon(el,id,label){
  el.querySelector('use').setAttribute('href','#'+id)
  el.title=label;el.setAttribute('aria-label',label)
@@ -53,19 +52,20 @@ function sketch(c,k,t){
   let X=x*cos(t)-z*sin(t),Z=z*cos(t)+x*sin(t),Y=y*cos(.55)+Z*sin(.55)
   let depth=Z*cos(.55)-y*sin(.55)
   g.globalAlpha=Math.min(1,.57+depth*.44)
-  g.fillStyle=k===1?(light?'#156e75':'#7ed7d2'):(light?'#a5451b':'#ffb383')
+  g.fillStyle=k===1?('#7ed7d2'):('#ffb383')
   g.fillText(depth>.38?'#':depth>0?'+':'.',180+X*141,184+Y*141)
  }
 }
 function render(force=false){
  if(dialog.open)return paintOriginal()
- if(force||scrollY<$('#home').offsetHeight)scene.frame(elapsed,!paused)
+ if(force||scrollY<$('#home').offsetHeight)scene.frame(elapsed)
  miniatures.forEach((c,k)=>{let r=c.getBoundingClientRect();if(force||r.bottom>0&&r.top<innerHeight)sketch(c,k,elapsed*.00028+.55)})
 }
 function draw(t){
- if(!paused&&t-prev>(dialog.open?65:38)){
-  elapsed+=Math.min(t-last,90);render();prev=t
- }else if(!paused)elapsed+=Math.min(t-last,90)
+ if(!paused)elapsed+=Math.min(t-last,90)
+ if(!dialog.open&&scene.changed&&scrollY<$('#home').offsetHeight||!paused&&t-prev>(dialog.open?65:38)){
+  render();prev=t
+ }
  last=t
  requestAnimationFrame(draw)
 }
@@ -78,10 +78,17 @@ $('#view').onclick=()=>{dialog.showModal();paintOriginal()}
 $('#exit').onclick=()=>dialog.close()
 dialog.onclose=()=>render(true)
 function refresh(){
- document.documentElement.classList.toggle('light',light)
- icon(theme,light?'moon':'sun',light?'Switch to dark theme':'Switch to light theme')
  scene.build();render(true);scrollState()
 }
-theme.onclick=()=>{light=!light;try{localStorage.setItem('jp-theme',light?'light':'dark')}catch{}refresh()}
+
 new ResizeObserver(refresh).observe($('#home'))
 setMotion();refresh();requestAnimationFrame(draw)
+
+const filters=document.querySelectorAll('.filters button')
+filters.forEach(button=>button.addEventListener('click',()=>{
+ filters.forEach(b=>b.setAttribute('aria-pressed',String(b===button)))
+ document.querySelectorAll('.work details').forEach(item=>{
+  item.hidden=button.dataset.group!=='all'&&item.dataset.group!==button.dataset.group
+ })
+ scrollState()
+}))

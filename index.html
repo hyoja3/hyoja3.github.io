@@ -6,18 +6,12 @@
 <meta name="theme-color" content="#080f19">
 <meta name="description" content="Jaehyoung Park, a Computer Science undergraduate at Stony Brook University studying 3D and 4D vision, computer graphics, and generative AI.">
 <title>Jaehyoung Park | Computer Science</title>
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./style.css?v=2">
 <link rel="icon" href="./jp.svg">
-<script type="module" src="./main.js"></script>
+<script type="module" src="./main.js?v=2"></script>
 </head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-<symbol id="git" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .8a11.5 11.5 0 0 0-3.64 22.41c.58.11.79-.25.79-.55v-2.14c-3.22.7-3.9-1.36-3.9-1.36-.52-1.34-1.28-1.7-1.28-1.7-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.04 1.77 2.71 1.26 3.37.97.1-.75.41-1.26.74-1.55-2.57-.29-5.26-1.28-5.26-5.7 0-1.26.44-2.29 1.18-3.1-.12-.3-.51-1.47.11-3.06 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.06.74.81 1.19 1.84 1.19 3.1 0 4.43-2.7 5.4-5.28 5.69.42.36.79 1.07.79 2.16v3.15c0 .3.21.67.8.55A11.5 11.5 0 0 0 12 .8"/></symbol>
-<symbol id="linkedin" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M3 1.5A1.5 1.5 0 0 0 1.5 3v18A1.5 1.5 0 0 0 3 22.5h18a1.5 1.5 0 0 0 1.5-1.5V3A1.5 1.5 0 0 0 21 1.5ZM6.2 4.3a1.82 1.82 0 1 1 0 3.64 1.82 1.82 0 0 1 0-3.64M4.6 9.4h3.2v10H4.6Zm5.2 0h3.05v1.37h.05c.43-.8 1.47-1.64 3.02-1.64 3.22 0 3.82 2.12 3.82 4.88v5.39h-3.18v-4.8c0-1.15-.02-2.63-1.61-2.63-1.6 0-1.96 1.25-1.96 2.55v4.88H9.8Z" fill-rule="evenodd"/></symbol>
-<symbol id="scholar" viewBox="0 0 24 24"><path d="M1 8.8 12 3l11 5.8-11 5.7zM5.5 11.3v6q6.5 5.6 13 0v-6m4.4-2.4v7"/></symbol>
-<symbol id="mail" viewBox="0 0 24 24"><rect x="1.6" y="4" width="20.8" height="16" rx="2.5"/><path d="M2.3 5.3 12 13l9.7-7.7"/></symbol>
-<symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 1v2.5M12 20.5V23M1 12h2.5m17 0H23M4.2 4.2 6 6m12 12 1.8 1.8M4.2 19.8 6 18M18 6l1.8-1.8"/></symbol>
-<symbol id="moon" viewBox="0 0 24 24"><path d="M21 14.8A9.4 9.4 0 0 1 9.2 3 9.4 9.4 0 1 0 21 14.8Z"/></symbol>
 <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="3.4" d="M8 5v14M16 5v14"/></symbol>
 <symbol id="play" viewBox="0 0 24 24"><path d="M6 4v16l13-8z" fill="currentColor"/></symbol>
 <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
@@ -26,21 +20,50 @@
 <header><div class="wrap bar">
 <a href="#home" class="logo" aria-label="Jaehyoung Park home"><img src="./jp.svg" alt=""></a>
 <nav id="nav" aria-label="Main"><a href="#home" aria-current="location">Home</a><a href="#about">About</a><a href="#research">Research</a><a href="#projects">Projects</a></nav>
-<div class="tools"><button id="theme" aria-label="Switch to light theme"><svg><use href="#sun"/></svg></button><button id="menu" aria-controls="nav" aria-expanded="false" aria-label="Menu"><svg><path d="M2 8h20M2 16h20"/></svg></button></div>
+<div class="tools"><button id="menu" aria-controls="nav" aria-expanded="false" aria-label="Menu"><svg><path d="M2 8h20M2 16h20"/></svg></button></div>
 </div></header>
 <main>
 <section id="home" aria-labelledby="name">
-<canvas id="harbor" role="img" aria-label="Interactive ASCII rendering of Liberty Harbor at dawn, with the Statue of Liberty, a ferry and the Manhattan skyline"></canvas>
+<canvas id="harbor" role="img" aria-label="Liberty Harbor in ASCII. Move the pointer or touch the scene to position the sun behind the Statue of Liberty and Manhattan."></canvas>
 <div class="wrap intro">
 <div class="hello"><span>&gt;</span> Hello, I'm<span class="cursor">_</span></div>
 <h1 id="name">Jaehyoung Park</h1>
 <p>Computer Science Undergraduate<br><a href="https://www.stonybrook.edu/">Stony Brook University</a></p>
-<div class="social">
-<a href="https://github.com/hyoja3" aria-label="GitHub" title="GitHub"><svg><use href="#git"/></svg></a>
-<a href="https://www.linkedin.com/in/jaehyoung/" aria-label="LinkedIn" title="LinkedIn"><svg><use href="#linkedin"/></svg></a>
-<a href="https://scholar.google.com/citations?user=qmHNH_wAAAAJ" aria-label="Google Scholar" title="Google Scholar"><svg><use href="#scholar"/></svg></a>
-<a href="mailto:jaejae103747@gmail.com" aria-label="Email" title="Email"><svg><use href="#mail"/></svg></a>
-</div>
+<div class="social"><a href="https://github.com/hyoja3" aria-label="GitHub"><span class="glyph" aria-hidden="true">   @     @
+  #@#####@#
+  @@#####@@
+  #@#####@#
+   +#####*
+ ~.  ### 
+  '-####</span><span>GitHub</span></a>
+<a href="https://orcid.org/0009-0000-4982-5511" aria-label="ORCID"><span class="glyph" aria-hidden="true">   +####+
+  # .    #
+ #  # ##. #
+ #  # # # #
+ #  # ##' #
+  #      #
+   +####+</span><span>ORCID</span></a>
+<a href="https://scholar.google.com/citations?user=qmHNH_wAAAAJ" aria-label="Google Scholar"><span class="glyph" aria-hidden="true">     +
+   +#@#+
+ +#@@@@@#+
+#@#@@@@@#@#
+|  +@@@+
+|  #@@@#
+    #+#</span><span>Google Scholar</span></a>
+<a href="https://www.linkedin.com/in/jaehyoung/" aria-label="LinkedIn"><span class="glyph" aria-hidden="true">+#########+
+# @       #
+#   # ##+ #
+# # ##  # #
+# # #   # #
+# # #   # #
++#########+</span><span>LinkedIn</span></a>
+<a href="mailto:jaejae103747@gmail.com" aria-label="Email"><span class="glyph" aria-hidden="true">           
++=========+
+|\       /|
+| '-._.-' |
+|  /   \  |
+|.'     '.|
++=========+</span><span>Email</span></a></div>
 </div>
 <div class="wrap footbar">
 <a class="scroll" href="#about"><svg viewBox="0 0 20 28"><rect x="2" y="1" width="16" height="26" rx="8"/><path d="M10 7v5"/></svg>Scroll to explore</a>
@@ -48,11 +71,11 @@
 </div>
 </section>
 <section class="wrap info" id="about">
-<h2>About me</h2>
-<div><p>I'm a Computer Science undergraduate at Stony Brook University. I study how computers reconstruct 3D scenes and track what changes over time.</p>
-<p>One question behind my work is what happens when part of a scene disappears from view. Can a model use geometry and what it saw a moment ago to recognize the same object?</p>
-<p>In January 2027, I’ll join the <a href="https://cg.postech.ac.kr/">Computer Graphics Laboratory at POSTECH</a> as an undergraduate research intern.</p>
-<a class="orcid" href="https://orcid.org/0009-0000-4982-5511">ORCID &nbsp; 0009-0000-4982-5511</a></div>
+<div class="profile"><h2>About me</h2>
+<img src="./portrait.jpeg" width="413" height="531" alt="Jaehyoung Park" loading="lazy"></div>
+<div><p>I’m Jaehyoung, a CS student at Stony Brook University. I’m interested in how we can reconstruct a scene from video and keep track of objects as they move in and out of view.</p>
+<p>Lately, I’ve been working with point clouds. I take a 3D object, remove a cluster of points, and see when the model stops recognizing it. I’m curious about how much of the original shape the model can recover from what’s left.</p>
+<p>In January 2027, I’ll join the <a href="https://cg.postech.ac.kr/">Computer Graphics Laboratory at POSTECH</a> as a Visiting Research Intern.</p></div>
 </section>
 <section class="wrap info" id="research">
 <h2>Research interests</h2>
@@ -63,18 +86,43 @@
 </div>
 </section>
 <section class="wrap info" id="projects">
-<h2>Projects</h2>
+<div><h2>Projects</h2>
+<div class="filters" role="group" aria-label="Filter projects"><button data-group="all" aria-pressed="true">All</button><button data-group="research" aria-pressed="false">Research</button><button data-group="software" aria-pressed="false">Software</button><button data-group="design" aria-pressed="false">Design</button></div></div>
 <div class="work">
-<details open><summary><small>2026 &nbsp;/&nbsp; arXiv preprint</small><h3>Think as Needed</h3></summary>
+<details data-group="research" open><summary><small>2026 &nbsp;/&nbsp; arXiv preprint</small><h3>Think as Needed</h3></summary>
 <div><p>Geometry-Driven Adaptive Perception for Autonomous Driving</p><p>Donghyun Kim and I studied how a driving perception model can adapt its computation to the scene. I explored geometric representations of object interactions, helped implement the initial module, and ran experiments and validation tests.</p>
 <a href="https://arxiv.org/abs/2605.10117">Read on arXiv</a></div></details>
-<details><summary><small>Ongoing research</small><h3>Point cloud robustness</h3></summary>
-<div><p>How does a classifier respond when a whole region of a 3D object is missing? I’m evaluating DGCNN on ModelNet-C and testing whether persistent homology can help the model recognize incomplete shapes.</p><p>So far, I’ve established the baseline and verified that gradients pass through the topological feature extraction step.</p></div></details>
-<details><summary><small>2026 &nbsp;/&nbsp; GMTCK AI Week poster</small><h3>Ai4Nano-Industry</h3></summary>
+<details data-group="research"><summary><small>Ongoing research</small><h3>Point cloud robustness</h3></summary>
+<div><p>How does a classifier respond when a whole region of a 3D object is missing? I’m evaluating DGCNN on ModelNet-C and testing whether persistent homology can help the model recognize incomplete shapes.</p><p>DGCNN’s accuracy dropped from 92.6% on clean data to 64.1% at local dropout level 4. I’ve verified that gradients pass through the topological feature extraction step. Whether it improves accuracy is still an open question.</p></div></details>
+<details data-group="research"><summary><small>2026 &nbsp;/&nbsp; GMTCK AI Week poster</small><h3>Ai4Nano-Industry</h3></summary>
 <div><p>Our team investigated whether learned models could reduce the cost of simulating a six-transistor SRAM cell. I explored time-conditioned Fourier neural operators for predicting physical fields and helped design the simulation data pipeline.</p></div></details>
+<details data-group="research"><summary><small>2026 &nbsp;/&nbsp; Network security</small><h3>TER-IDS</h3></summary>
+<div><p>For our CSE 310 project, we looked at normal network traffic that a detector had recently mistaken for an attack. We tested whether revisiting these examples during training helped a small model rank attacks higher. We evaluated ranking and false alarms at a fixed threshold separately.</p></div></details>
+<details data-group="design"><summary><small>Kia PBV &nbsp;/&nbsp; Vehicle concept</small><h3>PV5 Delivery Mate · 덜어드림</h3></summary>
+<div><p>Our team designed a PV5 Cargo concept around the repeated trips a delivery driver makes between the cab and the back of the van. A reversible conveyor brings parcels to the rear lift. A tablet shows the load by delivery area and flags parcels left on board.</p></div></details>
+<details data-group="software"><summary><small>Hyundai Pleos &nbsp;/&nbsp; In-car application</small><h3>SAEROK · 새록</h3></summary>
+<div><p>I’m building a way to revisit past drives as a growing bonsai tree. Home is the root. A first visit leaves a bud, and taking the same route again gradually turns it into a branch. After parking, the driver can select a branch to see the trips behind it.</p></div></details>
+<details data-group="software"><summary><small>CSE 316 &nbsp;/&nbsp; Full-stack application</small><h3>Shifty</h3></summary>
+<div><p>We built a shift scheduling app for employees and managers. I worked on the monthly schedule, shift requests, and notifications. The app uses React and TypeScript with an Express API and a MySQL database.</p></div></details>
+<details data-group="software"><summary><small>Android &nbsp;/&nbsp; Camera application</small><h3>PhotoGuide</h3></summary>
+<div><p>I built a camera interface that lets you line up a shot with a reference photo. I worked on the overlay, lens switching, zoom, and focus controls in Jetpack Compose. The automated framing guidance is still in development.</p></div></details>
+<details data-group="design"><summary><small>CSE 323 &nbsp;/&nbsp; HCI study</small><h3>From Impulse to Reflection</h3></summary>
+<div><p>Our team prototyped a shopping interface that asks people to pause before checking out. We used a waiting timer, a wishlist, and a weekly summary of skipped purchases. We revised the flow after usability tests and a cognitive walkthrough.</p></div></details>
+<details data-group="research"><summary><small>Prototype &nbsp;/&nbsp; Object detection</small><h3>Memory-augmented RT-DETR</h3></summary>
+<div><p>I added a short-term memory module to RT-DETR to reuse detections from earlier camera frames. I tested gradient flow and checked that the model could learn a small sample of front-camera data from nuImages.</p></div></details>
+<details data-group="research"><summary><small>Exploration &nbsp;/&nbsp; Video representation learning</small><h3>V-JEPA 2 & episodic memory</h3></summary>
+<div><p>I ran a pretrained video encoder on sample clips and compared the patch features from two implementations. This was an initial check for a larger question about what a model should remember from earlier frames.</p></div></details>
+<details data-group="software"><summary><small>Coursework &nbsp;/&nbsp; Relational databases</small><h3>Airline reservation database</h3></summary>
+<div><p>I modeled flights, reservations, and passengers in an entity-relationship diagram and translated the design into relational tables and SQL queries.</p></div></details>
+<details data-group="research"><summary><small>Concept &nbsp;/&nbsp; Representation learning</small><h3>GeoJEPA</h3></summary>
+<div><p>I sketched a way to use local geometry to guide attention when only part of a scene is visible. I put the idea on hold before training a model.</p></div></details>
+<details data-group="research"><summary><small>Proposal &nbsp;/&nbsp; Computer graphics</small><h3>Topology-preserving mesh simplification</h3></summary>
+<div><p>I proposed comparing meshes at a fixed polygon budget to study when simplification removes holes or joins separate parts of an object. The project stayed at the proposal stage.</p></div></details>
+<details data-group="design"><summary><small>Early concept &nbsp;/&nbsp; Mobility design</small><h3>PV5 mobile clinic</h3></summary>
+<div><p>I explored how to adapt a van for primary care visits in rural areas. The layout centered on a folding rear ramp for older passengers who have trouble stepping into a vehicle.</p></div></details>
 </div>
 </section>
 </main>
-<footer class="wrap"><span>© 2026 Jaehyoung Park</span><a href="https://www.ascii-magic.com/ascii/liberty-harbor-dawn">Harbor Liberty Dawn by ASCII Magic</a><a href="#home">Back to top</a></footer>
+<footer class="wrap"><span>© 2026 Jaehyoung Park</span><a href="#home">Back to top</a></footer>
 <dialog aria-label="Harbor Liberty Dawn"><div class="gallery"><canvas id="original" aria-label="Harbor Liberty Dawn by ASCII Magic"></canvas><div class="caption"><a href="https://www.ascii-magic.com/ascii/liberty-harbor-dawn">Harbor Liberty Dawn · ASCII Magic</a><button id="galleryMotion" aria-label="Pause animation"><svg><use href="#pause"/></svg></button><button id="exit" aria-label="Close artwork"><svg><use href="#close"/></svg></button></div></div></dialog>
 </body></html>
