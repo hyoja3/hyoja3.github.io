@@ -76,7 +76,7 @@ const vessel=[
 export function harbor(canvas){
  const ctx=canvas.getContext('2d',{alpha:false})
  const home=canvas.closest('section')
- let W,H,dx,dy,n,m,horizon,sx,mobile,cells,clouds,seaStart,radius
+ let W,H,dx,dy,n,m,horizon,sx,mobile,cells,clouds,seaStart,radius,silhouette
  let pointer=null,changed=false
  function track(event){
   const box=canvas.getBoundingClientRect()
@@ -173,6 +173,15 @@ export function harbor(canvas){
     ink(x,y,ch,fire?('#ffcb74'):rgb(color),bright)
    }
   })
+  // Group foreground runs so a blue sky never shows through the solid skyline.
+  silhouette=[]
+  for(let y=0;y<m;y++){
+   let start=-1
+   for(let x=0;x<=n;x++){
+    if(x<n&&cells[y*n+x]){if(start<0)start=x}
+    else if(start>=0){silhouette.push([start*dx,y*dy,(x-start)*dx,dy+.2]);start=-1}
+   }
+  }
   release()
  }
  function frame(time){
@@ -202,6 +211,10 @@ export function harbor(canvas){
   const ship=Math.round(n-across(t,n*.019,.65,n,35))
   const keel=horizon+Math.max(7,Math.round((m-horizon)*.38))
   ctx.globalAlpha=1;ctx.fillStyle=atmosphere;ctx.fillRect(0,0,W,H)
+  if(day>0){
+   ctx.fillStyle=bg;ctx.globalAlpha=day*.84
+   for(const [x,y,w,h] of silhouette)ctx.fillRect(x,y,w,h)
+  }
   const draw=(x,y,ch,c,a)=>{
    ctx.globalAlpha=clamp(a);ctx.fillStyle=c;ctx.fillText(ch,x,y)
   }
@@ -260,9 +273,9 @@ export function harbor(canvas){
      }
      const diffuse=above*exp(-d2/(spread*spread*4))
      const hot=horiz[x]*(.65*band+.43*halo+.29*diffuse+cloud*.39)
-     const cloudLight=cloud*(.13+.37*light+.23*day)
-     const skyLight=day*(.19+.18*haze)+band*(.08+.15*light)
-     const energy=mask*(cloudLight+skyLight)+hot*.54+halo*.39
+     const cloudLight=cloud*(.1+.25*light+.36*diffuse)
+     const skyLight=day*(.16+.14*haze)+band*(.075+.1*light)
+     const energy=mask*(cloudLight+skyLight)+hot*.47+halo*.39
         +diffuse*(.11+cloud*.49)+.22*above*exp(-d2/(disk2*2.6))
      const val=energy+.23*(r-.5)
      if(val>.108){
