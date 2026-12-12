@@ -1,13 +1,12 @@
-import {harbor} from './harbor.js?v=5'
-import create,{meta} from './art/pieces/liberty-harbor-dawn.js'
+import {harbor} from './harbor.js?v=6'
 const $=s=>document.querySelector(s)
 const header=$('header'),menu=$('#menu'),dialog=$('dialog')
 const sections=[...document.querySelectorAll('main>section')]
 const links=[...document.querySelectorAll('nav a')]
 const scene=harbor($('#harbor'))
-const art=$('#original'),ctx=art.getContext('2d')
-art.width=meta.cols*10;art.height=meta.rows*10
-let original,elapsed=0,last=0,prev=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches
+const art=$('#expanded')
+const expanded=harbor(art)
+let elapsed=0,last=0,prev=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches
 function icon(el,id,label){
  el.querySelector('use').setAttribute('href','#'+id)
  el.title=label;el.setAttribute('aria-label',label)
@@ -26,17 +25,6 @@ function scrollState(){
  links.forEach((link,i)=>i===current?link.setAttribute('aria-current','location'):link.removeAttribute('aria-current'))
 }
 addEventListener('scroll',scrollState,{passive:true})
-function paintOriginal(){
- original??=create()
- const {text,color}=original(elapsed/1000)
- ctx.fillStyle='#060a12';ctx.fillRect(0,0,art.width,art.height)
- for(let y=0;y<meta.rows;y++)for(let x=0;x<meta.cols;x++){
-  let i=y*(meta.cols+1)+x,c=meta.palette[color[i]]
-  if(!c)continue
-  const l=parseInt(c.substring(1,3),16)*.3+parseInt(c.substring(3,5),16)*.6+parseInt(c.substring(5,7),16)*.1
-  ctx.fillStyle=c;ctx.beginPath();ctx.arc(x*10+5,y*10+5,Math.max(.1,(l-76)/31),0,Math.PI*2);ctx.fill()
- }
-}
 const miniatures=[...document.querySelectorAll('article canvas')]
 function sketch(c,k,t){
  const g=c.getContext('2d')
@@ -57,13 +45,14 @@ function sketch(c,k,t){
  }
 }
 function render(force=false){
- if(dialog.open)return paintOriginal()
+ if(dialog.open)return expanded.frame(elapsed)
  if(force||scrollY<$('#home').offsetHeight)scene.frame(elapsed)
  miniatures.forEach((c,k)=>{let r=c.getBoundingClientRect();if(force||r.bottom>0&&r.top<innerHeight)sketch(c,k,elapsed*.00028+.55)})
 }
 function draw(t){
  if(!paused)elapsed+=Math.min(t-last,90)
- if(!dialog.open&&scene.changed&&scrollY<$('#home').offsetHeight||!paused&&t-prev>(dialog.open?65:38)){
+ const moved=dialog.open?expanded.changed:scene.changed&&scrollY<$('#home').offsetHeight
+ if(moved||(!paused&&t-prev>38)){
   render();prev=t
  }
  last=t
@@ -74,13 +63,14 @@ function setMotion(){
  for(let b of [$('#motion'),$('#galleryMotion')])icon(b,paused?'play':'pause',paused?'Play animation':'Pause animation')
 }
 $('#motion').onclick=$('#galleryMotion').onclick=()=>{paused=!paused;setMotion();render(true)}
-$('#view').onclick=()=>{dialog.showModal();paintOriginal()}
+$('#view').onclick=()=>{dialog.showModal();expanded.build();expanded.frame(elapsed)}
 $('#exit').onclick=()=>dialog.close()
 dialog.onclose=()=>render(true)
 function refresh(){
  scene.build();render(true);scrollState()
 }
 
+new ResizeObserver(()=>{if(dialog.open){expanded.build();expanded.frame(elapsed)}}).observe(art)
 new ResizeObserver(refresh).observe($('#home'))
 setMotion();refresh();requestAnimationFrame(draw)
 

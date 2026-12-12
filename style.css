@@ -86,9 +86,9 @@ details>div{margin-top:20px}
 footer{border-top:1px solid var(--rule);padding:36px 0;gap:20px;flex-wrap:wrap}
 dialog{padding:0;border:0;background:#060a12;color:white;max-width:none;max-height:none;width:100%;height:100%}
 body:has(dialog[open]){overflow:hidden}
-.gallery{height:100%;display:grid;place-content:center}
-#original{display:block;width:min(96vw,150svh);aspect-ratio:16/9}
-.caption{gap:10px;font:.875rem var(--mono);color:#dce4ef}
+.gallery{height:100%;position:relative}
+#expanded{display:block;width:100%;height:100%;cursor:none;touch-action:none}
+.caption{position:absolute;bottom:2%;left:4%;right:4%;gap:10px;font:.875rem var(--mono);color:#dce4ef}
 .caption a{margin-right:auto}
 @media(max-width:1000px){.wrap{width:88%}.info{grid-template-columns:1fr;gap:45px}.intro{top:39%}}
 @media(max-width:700px){
@@ -110,12 +110,3 @@ body.paused *{animation-play-state:paused}
 @media(max-width:700px){.intro{top:11.5%}.social{max-width:365px}.profile img{width:108px}#about{gap:24px}}
 @media(max-width:700px) and (max-height:780px){.intro{top:75px}h1{font-size:clamp(2.25rem,10vw,3.25rem)}.intro p{line-height:1.35}.social{margin-top:10px}#home{min-height:725px}}
 @media(max-width:365px){.social{gap:4px}.social a{padding:4px;font-size:.77rem}.glyph{font-size:2.5px}}
-/* Daylight affects only the harbor. Preserve the dark site and badge colors. */
-#home.noon .intro{color:#0a243c;text-shadow:0 1px 4px #f3fbff70}
-#home.noon .hello,#home.noon .intro p,#home.noon .intro p a{color:#102f49}
-#home.noon .social{text-shadow:none}
-#home.noon .intro p a{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
-body:has(#home.noon) header:not(.solid):not(.open) nav,body:has(#home.noon) header:not(.solid):not(.open) #menu{color:#071f35}
-body:has(#home.noon) header:not(.solid):not(.open) nav a:is(:hover,[aria-current]){color:#03101f}
-body:has(#home.noon) header:not(.solid):not(.open) .logo img{filter:brightness(0) saturate(100%) invert(12%) sepia(20%) saturate(1500%) hue-rotate(165deg)}
-#home.noon .footbar{color:white}
