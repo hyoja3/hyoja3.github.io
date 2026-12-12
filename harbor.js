@@ -77,7 +77,7 @@ export function harbor(canvas){
  const ctx=canvas.getContext('2d')
  const home=canvas.closest('section')
  const gallery=!home
- let W,H,dx,dy,n,m,horizon,sx,mobile,cells,stars,skyline,seaStart,radius,windows,waterLights,glyphs,inks,levels,glows,dpr
+ let W,H,dx,dy,n,m,horizon,sx,mobile,cells,stars,skyGrain,skyline,seaStart,radius,windows,waterLights,glyphs,inks,levels,glows,dpr
  let pointer=null,changed=false
  function track(event){
   if(gallery?!canvas.closest('dialog').open:document.querySelector('dialog[open]'))return
@@ -110,7 +110,7 @@ export function harbor(canvas){
   inks=new Array(n*m)
   levels=new Uint8Array(n*m)
   glows=new Uint8Array(n*m)
-  cells=Array(n*m);stars=[];seaStart=new Int32Array(n).fill(horizon)
+  cells=Array(n*m);stars=[];skyGrain=new Float32Array(n*horizon);seaStart=new Int32Array(n).fill(horizon)
   let material
   const R=rng(3)
   const ink=(x,y,ch,color,opacity=1)=>{
@@ -120,6 +120,7 @@ export function harbor(canvas){
   }
   for(let y=0;y<horizon;y++)for(let x=0;x<n;x++){
    const seed=R()
+   skyGrain[x+y*n]=seed
    if(seed>.996)stars.push({x:(x+.5)*dx,y:(y+.5)*dy,seed,col:x})
   }
   // Two layers of towers, with a tapered One World Trade Center.
@@ -186,11 +187,11 @@ export function harbor(canvas){
   windows=[];waterLights=new Float32Array(n)
   cells.forEach((cell,index)=>{
    if(!cell.pane)return
-   // Keep most offices dark throughout the night. Each occupied window lights its own glyph.
-   if(lamps()>.29)return
+   // Select roughly half the windows, with staggered switch-on times.
+   if(lamps()>.52)return
    const col=index%n
    cell.ch=pick('+*o:%#',lamps())
-   cell.lamp={on:.02+lamps()*.72,tint:windowPalette[Math.floor(lamps()*windowPalette.length)],power:.74+lamps()*.26}
+   cell.lamp={on:.02+lamps()*.65,tint:windowPalette[Math.floor(lamps()*windowPalette.length)],power:.79+lamps()*.21}
    windows.push({col,lamp:cell.lamp})
   })
   // Combine adjacent foreground cells into silhouette spans.
@@ -208,7 +209,7 @@ export function harbor(canvas){
   }
   release()
  }
- function paintAtmosphere({t,waterY,sunX,sunY,day,dusk,warmth,above}){
+ function paintAtmosphere(t,waterY,day,dusk){
   const waterline=waterY/H
   const atmosphere=ctx.createLinearGradient(0,0,0,H)
   atmosphere.addColorStop(0,rgb(mix([7,13,25],[36,143,223],day)))
@@ -232,23 +233,6 @@ export function harbor(canvas){
    ctx.globalAlpha=1
   }
 
-  if(above>0){
-   // A continuous radial falloff joins the bright center to the surrounding light.
-   const spread=radius*4.6
-   const sunlight=ctx.createRadialGradient(sunX,sunY,0,sunX,sunY,spread)
-   const core=mix([255,255,246],[255,238,169],warmth)
-   const rim=mix([255,251,225],[255,191,94],warmth)
-   const haze=mix([235,246,255],[255,116,54],warmth)
-   for(const [distance,color,opacity] of [
-    [0,core,1],[.52,core,.98],[.79,rim,.89],[1.05,rim,.56],
-    [1.35,haze,.32],[2,haze,.19],[3.15,haze,.075],[4.6,haze,0]
-   ]){
-    sunlight.addColorStop(distance/4.6,'rgba('+color.join(',')+','+opacity*above+')')
-   }
-   ctx.fillStyle=sunlight
-   ctx.fillRect(0,0,W,waterY)
-  }
-
   ctx.fillStyle=rgb(mix([8,14,25],[14,43,65],day))
   for(const span of skyline)ctx.fillRect(...span)
  }
@@ -263,7 +247,10 @@ export function harbor(canvas){
   const above=wave(-.1,.02,elevation)
   const warmth=wave(.38,.095,Math.abs(elevation))*wave(-.15,-.01,elevation)
   const dusk=1-wave(-.075,.113,elevation)
+  const windowDusk=1-wave(-.055,.19,elevation)
   const sunColor=sunColors[Math.round(warmth*32)]
+  const solarPalette=tones(mix([188,225,250],[255,139,67],warmth),mix([255,255,240],[255,239,167],warmth))
+  const hazeReach=radius*3.8
   const glint=seaGlint[Math.round(warmth*32)]
   const spread=radius*3.4
   const sunCol=Math.min(n-1,Math.max(0,Math.floor(sunX/dx)))
@@ -273,9 +260,9 @@ export function harbor(canvas){
   glyphs.fill(32)
   glows.fill(0)
   waterLights.fill(0)
-  if(dusk>0){
+  if(windowDusk>0){
    for(const {col,lamp} of windows){
-    const strength=lamp.power*wave(lamp.on,lamp.on+.23,dusk)
+    const strength=lamp.power*wave(lamp.on,lamp.on+.23,windowDusk)
     waterLights[col]+=.28*strength
    }
   }
@@ -308,11 +295,35 @@ export function harbor(canvas){
    const fade=wave(.96,.12,-a/(m-horizon))
    for(let x=0;x<n;x++){
     const i=x+n*y,cell=cells[i]
-    const bird=cell?null:birds.get(i)
-    if(y<horizon&&!cell&&!bird)continue
     const distX=(x+.5)*dx-sunX
     index=i
     const d2=distX*distX+distY*distY
+    if(y<horizon&&!cell){
+     const bird=birds.get(i)
+     if(bird){
+      const color=day>.48||d2<radius*radius?'#173651':'#d5e7f5'
+      write(bird,color,.65+.28*light)
+     }else if(above>.01&&d2<hazeReach*hazeReach){
+      const distance=Math.sqrt(d2)/radius
+      const xFromSun=distX/radius,yFromSun=distY/radius
+      const core=wave(1.22,.65,distance)
+      const falloff=wave(3.8,.63,distance)
+      // Bend rising bands around the sun with two waves at different speeds.
+      const bend=.98*Math.sin(xFromSun*2.4+t*.83)+.52*Math.sin(xFromSun*4.9-t*1.12)
+      const shimmer=wave(-.25,1,Math.sin(yFromSun*10.4+bend+t*2.6))
+      const upwardFade=.34+.66*wave(2.2,-1,yFromSun)
+      const heat=falloff*(.29+.68*shimmer)*upwardFade
+      const grain=skyGrain[i]
+      const density=above*clamp(core+.94*heat)
+      if(grain<density){
+       const luminance=clamp(core+.40*heat)
+       const weight=clamp(.08+core*.62+heat*.24+grain*.29)
+       const glyph=pick('.:~-=+*#%&@M',weight)
+       write(glyph,solarPalette[Math.round(luminance*32)],above*clamp(.92*core+.90*heat))
+      }
+     }
+     continue
+    }
     const halo=above*exp(-d2/(spread*spread))
     if(cell){
      if(cell.ch===' ')continue
@@ -332,7 +343,7 @@ export function harbor(canvas){
      }
      if(cell.lamp){
       const lamp=cell.lamp
-      const amount=wave(lamp.on,lamp.on+.23,dusk)
+      const amount=wave(lamp.on,lamp.on+.23,windowDusk)
       if(amount>.04){
        write(cell.ch,lamp.tint,amount*lamp.power,Math.round(amount*4))
        continue
@@ -354,11 +365,6 @@ export function harbor(canvas){
      write(ch,color,value)
      continue
     }
-    if(y<horizon){
-     const color=day>.48||halo>.75?'#173651':'#d5e7f5'
-     write(bird,color,.65+.28*light)
-     continue
-    }
     const u=x-ship,v=y-keel
     if(v>=-3&&v<=0&&u>=0&&u<11){
      const ch=vessel[v+3][u]
@@ -377,7 +383,7 @@ export function harbor(canvas){
     const shade=1-.74*exp(-((x-sx)**2)/(400-a*16))
     const water=(.66*q+.34*rip)*fade*shade*(.51+.48*light)+.22*day*fade
     const col=Math.round(x+2.8*(rip-.5))
-    const lamps=(waterLights[col]||0)*exp(a*.12)*Math.max(0,q*1.8-.65)*dusk
+    const lamps=(waterLights[col]||0)*exp(a*.12)*Math.max(0,q*1.8-.65)*windowDusk
     const k=water+lamps*.6+(.43+.57*rip)*(path*.58*fade+halo*.35+reflection*.28+trail*.52)
     if(k<.19)continue
     const sea=day>.6&&q>.57?'#bbf1ff':waterColors[Math.round(clamp(light*.6+day*.3+q*.12)*32)]
@@ -385,7 +391,7 @@ export function harbor(canvas){
     write(pick(' ..:--=~++#%@',k),color,k*1.17)
    }
   }
-  paintAtmosphere({t,waterY,sunX,sunY,day,dusk,warmth,above})
+  paintAtmosphere(t,waterY,day,dusk)
   paintText()
  }
  function paintText(){
