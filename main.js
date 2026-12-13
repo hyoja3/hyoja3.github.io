@@ -61,6 +61,7 @@ function draw(t){
 function setMotion(){
  document.body.classList.toggle('paused',paused)
  if(paused)finishTransitions()
+ updateReveals(true)
  for(let b of [$('#motion'),$('#galleryMotion')])icon(b,paused?'play':'pause',paused?'Play animation':'Pause animation')
 }
 $('#motion').onclick=$('#galleryMotion').onclick=()=>{paused=!paused;setMotion();render(true)}
@@ -95,24 +96,57 @@ function enter(el,delay=0){
   if(entering.get(el)===animation)entering.delete(el)
  }
 }
-if('IntersectionObserver' in window){
- const seen=new Set()
- const observer=new IntersectionObserver(entries=>{
-  let index=0
-  entries.sort((a,b)=>a.boundingClientRect.top-b.boundingClientRect.top)
-  for(const {target,isIntersecting,boundingClientRect} of entries){
-   if(!isIntersecting){
-    if(boundingClientRect.top>=innerHeight-1)seen.delete(target)
-    continue
-   }
-   if(seen.has(target))continue
-   seen.add(target)
-   if(!entering.has(target))enter(target,Math.min(index++,3)*65)
+// Wait for the scroll to settle and leave a margin below incoming content.
+// Keep the layout occupied, so navigation and scroll targets never move.
+const reveals=[...document.querySelectorAll('#about .profile,#about p,#research>h2,#research article,#projects>div:first-child,.work details')]
+let settleTimer,followingLink=false
+function updateReveals(settled){
+ const active=canAnimate()
+ const bottom=scrollY+innerHeight>=document.documentElement.scrollHeight-3
+ const ready=[]
+ for(const el of reveals){
+  if(el.hidden)continue
+  if(!active||el.contains(document.activeElement)){
+   el.classList.remove('await-entry')
+   continue
   }
+  const {top,bottom:edge}=el.getBoundingClientRect()
+  if(top>=innerHeight){
+   if(!entering.has(el))el.classList.add('await-entry')
+   continue
+  }
+  if(!el.classList.contains('await-entry'))continue
+  if(edge<=0){el.classList.remove('await-entry');continue}
+  // On a continuous manual scroll, keep text readable by mid-screen.
+  const trigger=settled?0.78:0.5
+  if((settled||!followingLink)&&(top<=innerHeight*trigger||bottom))ready.push(el)
+ }
+ ready.forEach((el,i)=>{
+  el.classList.remove('await-entry')
+  enter(el,Math.min(i,3)*65)
  })
- document.querySelectorAll('#about .profile,#about p,#research>h2,#research article,#projects>div:first-child,.work details').forEach(el=>observer.observe(el))
 }
+function afterScroll(){
+ clearTimeout(settleTimer)
+ settleTimer=setTimeout(()=>{
+  followingLink=false
+  updateReveals(true)
+ },90)
+}
+document.addEventListener('click',e=>{
+ if(e.target.closest('a[href^="#"]')){
+  followingLink=true
+  afterScroll()
+ }
+})
+addEventListener('scroll',()=>{
+ updateReveals(false)
+ afterScroll()
+},{passive:true})
+addEventListener('resize',afterScroll)
+addEventListener('pageshow',afterScroll)
 document.addEventListener('focusin',e=>{
+ e.target.closest('.await-entry')?.classList.remove('await-entry')
  for(const [el,anim] of entering)if(el.contains(e.target))anim.cancel()
 })
 
@@ -125,8 +159,12 @@ function showGroup(group){
  if(projects.getBoundingClientRect().top<0)projects.scrollIntoView({block:'start',behavior:canAnimate()?'smooth':'instant'})
  let index=0
  for(const item of items){
-  if(!item.hidden&&item.getBoundingClientRect().top<innerHeight)enter(item,Math.min(index++,3)*60)
+  if(!item.hidden&&item.getBoundingClientRect().top<innerHeight){
+   item.classList.remove('await-entry')
+   enter(item,Math.min(index++,3)*60)
+  }
  }
+ updateReveals(true)
  scrollState()
 }
 for(const button of filters)button.addEventListener('click',()=>{
@@ -166,6 +204,7 @@ for(const item of items){
    item.open=animation.playbackRate>0
    animation.cancel()
    folding.delete(item)
+   updateReveals(true)
    scrollState()
   }
  })
