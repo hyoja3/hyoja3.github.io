@@ -83,6 +83,7 @@ export function harbor(canvas){
  let pointer=null,displayed=null,returning=null,changed=false
  function track(event){
   if(gallery?!canvas.closest('dialog').open:document.querySelector('dialog[open]'))return
+  if(event.target?.closest?.('#motion, #galleryMotion'))return release()
   const box=canvas.getBoundingClientRect()
   if(event.clientY<box.top||event.clientY>=box.bottom||
      event.clientX<box.left||event.clientX>=box.right)return release()
@@ -97,10 +98,11 @@ export function harbor(canvas){
   if(displayed)returning={from:displayed,start:performance.now()}
   changed=true
  }
- function sunPosition(waterY,paused){
+ function sunPosition(waterY,reduceMotion){
   if(pointer)return pointer
   const x=W*(mobile?.69:.795),y=waterY-dy*12
-  if(returning&&!paused){
+  // Pointer feedback runs on wall time even when the harbor clock is frozen.
+  if(returning&&!reduceMotion){
    const progress=(performance.now()-returning.start)/450
    if(progress<1){
     const [fromX,fromY]=returning.from,ease=smooth(progress)
@@ -310,10 +312,10 @@ export function harbor(canvas){
   ctx.fillStyle=rgb(mix([8,14,25],[14,43,65],day))
   for(const span of skyline)ctx.fillRect(...span)
  }
- function frame(time,paused=false){
+ function frame(time,reduceMotion=false){
   changed=false
   const t=time/1000,waterY=horizon*dy
-  displayed=sunPosition(waterY,paused)
+  displayed=sunPosition(waterY,reduceMotion)
   const [sunX,sunY]=displayed
   const altitude=waterY-sunY
   const elevation=altitude/H
@@ -498,5 +500,5 @@ export function harbor(canvas){
   }
   ctx.globalAlpha=1
  }
- return {build,frame,get changed(){return changed||!!returning}}
+ return {build,frame,release,get changed(){return changed||!!returning}}
 }

@@ -1,4 +1,4 @@
-import {harbor} from './harbor.js?v=24'
+import {harbor} from './harbor.js?v=25'
 const $=s=>document.querySelector(s)
 const header=$('header'),menu=$('#menu'),dialog=$('dialog')
 const sections=[...document.querySelectorAll('main>section')]
@@ -6,7 +6,8 @@ const links=[...document.querySelectorAll('nav a')]
 const scene=harbor($('#harbor'))
 const art=$('#expanded')
 const expanded=harbor(art)
-let elapsed=0,last=0,prev=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches
+const motion=matchMedia('(prefers-reduced-motion: reduce)')
+let elapsed=0,last=0,prev=0,paused=motion.matches
 function icon(el,id,label){
  el.querySelector('use').setAttribute('href','#'+id)
  el.title=label;el.setAttribute('aria-label',label)
@@ -45,8 +46,8 @@ function sketch(c,k,t){
  }
 }
 function render(force=false){
- if(dialog.open)return expanded.frame(elapsed,paused)
- if(force||scrollY<$('#home').offsetHeight)scene.frame(elapsed,paused)
+ if(dialog.open)return expanded.frame(elapsed,motion.matches)
+ if(force||scrollY<$('#home').offsetHeight)scene.frame(elapsed,motion.matches)
  miniatures.forEach((c,k)=>{let r=c.getBoundingClientRect();if(force||r.bottom>0&&r.top<innerHeight)sketch(c,k,elapsed*.00028+.55)})
 }
 function draw(t){
@@ -60,19 +61,23 @@ function draw(t){
 }
 function setMotion(){
  document.body.classList.toggle('paused',paused)
- if(paused)finishTransitions()
+ if(paused){
+  scene.release()
+  expanded.release()
+  finishTransitions()
+ }
  updateReveals(true)
  for(let b of [$('#motion'),$('#galleryMotion')])icon(b,paused?'play':'pause',paused?'Play animation':'Pause animation')
 }
 $('#motion').onclick=$('#galleryMotion').onclick=()=>{paused=!paused;setMotion();render(true)}
-$('#view').onclick=()=>{dialog.showModal();expanded.build();expanded.frame(elapsed,paused)}
+$('#view').onclick=()=>{dialog.showModal();expanded.build();expanded.frame(elapsed,motion.matches)}
 $('#exit').onclick=()=>dialog.close()
 dialog.onclose=()=>render(true)
 function refresh(){
  scene.build();render(true);scrollState()
 }
 
-new ResizeObserver(()=>{if(dialog.open){expanded.build();expanded.frame(elapsed,paused)}}).observe(art)
+new ResizeObserver(()=>{if(dialog.open){expanded.build();expanded.frame(elapsed,motion.matches)}}).observe(art)
 new ResizeObserver(refresh).observe($('#home'))
 
 // Let content enter in reading order. Scrolling stops never leave text half shown.
@@ -80,7 +85,6 @@ const projects=$('#projects'),work=$('.work')
 const filters=[...document.querySelectorAll('.filters button')]
 const items=[...work.querySelectorAll('details')]
 const entering=new Map(),folding=new Map()
-const motion=matchMedia('(prefers-reduced-motion: reduce)')
 const canAnimate=()=>!paused&&!motion.matches&&typeof work.animate==='function'
 const ease='cubic-bezier(.2,.72,.24,1)'
 let leaving=null
