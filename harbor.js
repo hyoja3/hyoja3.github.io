@@ -79,15 +79,35 @@ export function harbor(canvas){
  const home=canvas.closest('section')
  const gallery=!home
  let W,H,dx,dy,n,m,horizon,sx,mobile,cells,stars,skyGrain,clouds,skyline,seaStart,radius,windows,waterLights,glyphs,inks,levels,glows,dpr
- let pointer=null,changed=false
+ let pointer=null,displayed=null,returning=null,changed=false
  function track(event){
   if(gallery?!canvas.closest('dialog').open:document.querySelector('dialog[open]'))return
   const box=canvas.getBoundingClientRect()
   if(event.clientY<box.top||event.clientY>box.bottom)return
   pointer=[event.clientX-box.left,event.clientY-box.top]
+  returning=null
   changed=true
  }
- function release(){pointer=null;changed=true}
+ function release(){
+  // Start once per gesture, even during a long stream of scroll events.
+  if(!pointer)return
+  pointer=null
+  if(displayed)returning={from:displayed,start:performance.now()}
+  changed=true
+ }
+ function sunPosition(waterY,paused){
+  if(pointer)return pointer
+  const x=W*(mobile?.69:.795),y=waterY-dy*12
+  if(returning&&!paused){
+   const progress=(performance.now()-returning.start)/900
+   if(progress<1){
+    const [fromX,fromY]=returning.from,ease=smooth(progress)
+    return [lerp(fromX,x,ease),lerp(fromY,y,ease)]
+   }
+  }
+  returning=null
+  return [x,y]
+ }
  window.addEventListener('pointermove',track,{passive:true})
  canvas.addEventListener('pointerdown',track,{passive:true})
  document.documentElement.addEventListener('pointerleave',release)
@@ -212,7 +232,8 @@ export function harbor(canvas){
     }
    }
   }
-  release()
+  pointer=displayed=returning=null
+  changed=true
  }
  function paintAtmosphere(t,waterY,day,dusk){
   const waterline=waterY/H
@@ -243,10 +264,11 @@ export function harbor(canvas){
   ctx.fillStyle=rgb(mix([8,14,25],[14,43,65],day))
   for(const span of skyline)ctx.fillRect(...span)
  }
- function frame(time){
+ function frame(time,paused=false){
   changed=false
   const t=time/1000,waterY=horizon*dy
-  const [sunX,sunY]=pointer||[W*(mobile?.69:.795),waterY-dy*12]
+  displayed=sunPosition(waterY,paused)
+  const [sunX,sunY]=displayed
   const altitude=waterY-sunY
   const elevation=altitude/H
   const day=wave(.105,.49,elevation)
@@ -419,5 +441,5 @@ export function harbor(canvas){
   }
   ctx.globalAlpha=1
  }
- return {build,frame,get changed(){return changed}}
+ return {build,frame,get changed(){return changed||!!returning}}
 }

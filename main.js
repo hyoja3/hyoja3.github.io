@@ -1,4 +1,4 @@
-import {harbor} from './harbor.js?v=16'
+import {harbor} from './harbor.js?v=17'
 const $=s=>document.querySelector(s)
 const header=$('header'),menu=$('#menu'),dialog=$('dialog')
 const sections=[...document.querySelectorAll('main>section')]
@@ -45,8 +45,8 @@ function sketch(c,k,t){
  }
 }
 function render(force=false){
- if(dialog.open)return expanded.frame(elapsed)
- if(force||scrollY<$('#home').offsetHeight)scene.frame(elapsed)
+ if(dialog.open)return expanded.frame(elapsed,paused)
+ if(force||scrollY<$('#home').offsetHeight)scene.frame(elapsed,paused)
  miniatures.forEach((c,k)=>{let r=c.getBoundingClientRect();if(force||r.bottom>0&&r.top<innerHeight)sketch(c,k,elapsed*.00028+.55)})
 }
 function draw(t){
@@ -63,14 +63,14 @@ function setMotion(){
  for(let b of [$('#motion'),$('#galleryMotion')])icon(b,paused?'play':'pause',paused?'Play animation':'Pause animation')
 }
 $('#motion').onclick=$('#galleryMotion').onclick=()=>{paused=!paused;setMotion();render(true)}
-$('#view').onclick=()=>{dialog.showModal();expanded.build();expanded.frame(elapsed)}
+$('#view').onclick=()=>{dialog.showModal();expanded.build();expanded.frame(elapsed,paused)}
 $('#exit').onclick=()=>dialog.close()
 dialog.onclose=()=>render(true)
 function refresh(){
  scene.build();render(true);scrollState()
 }
 
-new ResizeObserver(()=>{if(dialog.open){expanded.build();expanded.frame(elapsed)}}).observe(art)
+new ResizeObserver(()=>{if(dialog.open){expanded.build();expanded.frame(elapsed,paused)}}).observe(art)
 new ResizeObserver(refresh).observe($('#home'))
 setMotion();refresh();requestAnimationFrame(draw)
 
