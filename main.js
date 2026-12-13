@@ -1,26 +1,11 @@
-import {harbor} from './harbor.js?v=20'
-import {currents} from './currents.js?v=20'
+import {harbor} from './harbor.js?v=21'
 const $=s=>document.querySelector(s)
 const header=$('header'),menu=$('#menu'),dialog=$('dialog')
 const sections=[...document.querySelectorAll('main>section')]
 const links=[...document.querySelectorAll('nav a')]
-const flow=currents()
-const pin={
- point:null,
- set(point){
-  pin.point=point
-  document.body.classList.toggle('pinned',!!point)
-  for(const canvas of [$('#harbor'),$('#expanded')]){
-   canvas.setAttribute('aria-pressed',String(!!point))
-   canvas.setAttribute('aria-label',point?'Release sun over Liberty Harbor':'Pin sun over Liberty Harbor')
-  }
-  scene.reset()
-  expanded.reset()
- }
-}
-const scene=harbor($('#harbor'),pin,$('#river'))
+const scene=harbor($('#harbor'))
 const art=$('#expanded')
-const expanded=harbor(art,pin)
+const expanded=harbor(art)
 let elapsed=0,last=0,prev=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches
 function icon(el,id,label){
  el.querySelector('use').setAttribute('href','#'+id)
@@ -61,17 +46,12 @@ function sketch(c,k,t){
 }
 function render(force=false){
  if(dialog.open)return expanded.frame(elapsed,paused)
- const drawHarbor=force||scrollY<$('#home').offsetHeight||scene.changed
- if(drawHarbor){
-  scene.frame(elapsed,paused)
-  flow.setWater(scene.water)
- }
- flow.frame(performance.now(),elapsed,drawHarbor)
+ if(force||scrollY<$('#home').offsetHeight)scene.frame(elapsed,paused)
  miniatures.forEach((c,k)=>{let r=c.getBoundingClientRect();if(force||r.bottom>0&&r.top<innerHeight)sketch(c,k,elapsed*.00028+.55)})
 }
 function draw(t){
  if(!paused)elapsed+=Math.min(t-last,90)
- const moved=dialog.open?expanded.changed:scene.changed||flow.changed
+ const moved=dialog.open?expanded.changed:scene.changed&&scrollY<$('#home').offsetHeight
  if(moved||(!paused&&t-prev>38)){
   render();prev=t
  }
@@ -79,18 +59,121 @@ function draw(t){
  requestAnimationFrame(draw)
 }
 function setMotion(){
- flow.setPaused(paused)
  document.body.classList.toggle('paused',paused)
+ if(paused)finishTransitions()
  for(let b of [$('#motion'),$('#galleryMotion')])icon(b,paused?'play':'pause',paused?'Play animation':'Pause animation')
 }
 $('#motion').onclick=$('#galleryMotion').onclick=()=>{paused=!paused;setMotion();render(true)}
 $('#view').onclick=()=>{dialog.showModal();expanded.build();expanded.frame(elapsed,paused)}
 $('#exit').onclick=()=>dialog.close()
-dialog.onclose=()=>{scene.reset();render(true)}
+dialog.onclose=()=>render(true)
 function refresh(){
  scene.build();render(true);scrollState()
 }
 
 new ResizeObserver(()=>{if(dialog.open){expanded.build();expanded.frame(elapsed,paused)}}).observe(art)
 new ResizeObserver(refresh).observe($('#home'))
+
+// Let content enter in reading order. Scrolling stops never leave text half shown.
+const projects=$('#projects'),work=$('.work')
+const filters=[...document.querySelectorAll('.filters button')]
+const items=[...work.querySelectorAll('details')]
+const entering=new Map(),folding=new Map()
+const motion=matchMedia('(prefers-reduced-motion: reduce)')
+const canAnimate=()=>!paused&&!motion.matches&&typeof work.animate==='function'
+const ease='cubic-bezier(.2,.72,.24,1)'
+let leaving=null
+function enter(el,delay=0){
+ entering.get(el)?.cancel()
+ if(!canAnimate()||el.contains(document.activeElement))return
+ const animation=el.animate([
+  {opacity:0,transform:'translateY(18px)'},
+  {opacity:1,transform:'translateY(0)'}
+ ],{duration:480,delay,easing:ease,fill:'backwards'})
+ entering.set(el,animation)
+ animation.onfinish=animation.oncancel=()=>{
+  if(entering.get(el)===animation)entering.delete(el)
+ }
+}
+if('IntersectionObserver' in window){
+ const seen=new Set()
+ const observer=new IntersectionObserver(entries=>{
+  let index=0
+  entries.sort((a,b)=>a.boundingClientRect.top-b.boundingClientRect.top)
+  for(const {target,isIntersecting,boundingClientRect} of entries){
+   if(!isIntersecting){
+    if(boundingClientRect.top>=innerHeight-1)seen.delete(target)
+    continue
+   }
+   if(seen.has(target))continue
+   seen.add(target)
+   if(!entering.has(target))enter(target,Math.min(index++,3)*65)
+  }
+ })
+ document.querySelectorAll('#about .profile,#about p,#research>h2,#research article,#projects>div:first-child,.work details').forEach(el=>observer.observe(el))
+}
+document.addEventListener('focusin',e=>{
+ for(const [el,anim] of entering)if(el.contains(e.target))anim.cancel()
+})
+
+function showGroup(group){
+ for(const item of items){
+  entering.get(item)?.cancel()
+  folding.get(item)?.finish()
+  item.hidden=group!=='all'&&item.dataset.group!==group
+ }
+ if(projects.getBoundingClientRect().top<0)projects.scrollIntoView({block:'start',behavior:canAnimate()?'smooth':'instant'})
+ let index=0
+ for(const item of items){
+  if(!item.hidden&&item.getBoundingClientRect().top<innerHeight)enter(item,Math.min(index++,3)*60)
+ }
+ scrollState()
+}
+for(const button of filters)button.addEventListener('click',()=>{
+ if(button.getAttribute('aria-pressed')==='true')return
+ for(const b of filters)b.setAttribute('aria-pressed',String(b===button))
+ // A second click during the outgoing transition updates its destination.
+ if(leaving)return
+ if(!canAnimate())return showGroup(button.dataset.group)
+ leaving=work.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(-9px)'}],
+  {duration:155,easing:'ease-in',fill:'forwards'})
+ leaving.onfinish=()=>{
+  leaving.cancel()
+  leaving=null
+  showGroup(filters.find(b=>b.getAttribute('aria-pressed')==='true').dataset.group)
+ }
+})
+
+// Keep native details semantics. Measure the current height so a second click
+// reverses the transition without jumping to an endpoint.
+for(const item of items){
+ const content=item.querySelector('div')
+ item.querySelector('summary').addEventListener('click',event=>{
+  if(!canAnimate())return
+  event.preventDefault()
+  const prev=folding.get(item)
+  if(prev){prev.reverse();return}
+  const opening=!item.open
+  item.open=true
+  const full=content.offsetHeight
+  const animation=content.animate([
+   {height:'0px',marginTop:'0px',opacity:0,transform:'translateY(-6px)',overflow:'hidden'},
+   {height:full+'px',marginTop:getComputedStyle(content).marginTop,opacity:1,transform:'translateY(0)',overflow:'hidden'}
+  ],{duration:330,easing:ease,fill:'both'})
+  if(!opening){animation.currentTime=330;animation.reverse()}
+  folding.set(item,animation)
+  animation.onfinish=()=>{
+   item.open=animation.playbackRate>0
+   animation.cancel()
+   folding.delete(item)
+   scrollState()
+  }
+ })
+}
+function finishTransitions(){
+ for(const anim of entering.values())anim.cancel()
+ for(const anim of folding.values())anim.finish()
+ leaving?.finish()
+}
+motion.addEventListener('change',()=>{paused=motion.matches;setMotion();render(true)})
 setMotion();refresh();requestAnimationFrame(draw)

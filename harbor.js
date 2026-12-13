@@ -74,23 +74,14 @@ const vessel=[
  ' _|:.:.:|_ ',
  ' \\=======/ '
 ]
-// The harbor and the text use the same rows, clock and water material.
-export function currentAt(x,row,t,sx,horizon,light,day,fade){
- const q=noise2(x*.15+t*.43,row*4,7),rip=noise2(x*.35-t*.52,row*5,19)
- const shade=1-.74*wave(36,10,row-horizon)*exp(-((x-sx)**2)/(400+(row-horizon)*16))
- const k=((.66*q+.34*rip)*shade*(.51+.48*light)+.22*day)*fade
- const color=day>.6&&q>.57?'#bbf1ff':waterColors[Math.round(clamp(light*.6+day*.3+q*.12)*32)]
- return {q,rip,k,color}
-}
-export function harbor(canvas,pin,screen=canvas){
- const ctx=screen.getContext('2d')
+export function harbor(canvas){
+ const ctx=canvas.getContext('2d')
  const home=canvas.closest('section')
  const gallery=!home
  let W,H,dx,dy,n,m,horizon,sx,mobile,cells,stars,skyGrain,clouds,skyline,seaStart,radius,windows,waterLights,glyphs,inks,levels,glows,dpr
- let water,platformReference
+ let platformReference
  let pointer=null,displayed=null,returning=null,changed=false
  function track(event){
-  if(pin.point)return
   if(gallery?!canvas.closest('dialog').open:document.querySelector('dialog[open]'))return
   const box=canvas.getBoundingClientRect()
   if(event.clientY<box.top||event.clientY>=box.bottom||
@@ -101,13 +92,12 @@ export function harbor(canvas,pin,screen=canvas){
  }
  function release(){
   // Start once per gesture, even during a long stream of scroll events.
-  if(pin.point||!pointer)return
+  if(!pointer)return
   pointer=null
   if(displayed)returning={from:displayed,start:performance.now()}
   changed=true
  }
  function sunPosition(waterY,paused){
-  if(pin.point)return [pin.point[0]*W,pin.point[1]*H]
   if(pointer)return pointer
   const x=W*(mobile?.69:.795),y=waterY-dy*12
   if(returning&&!paused){
@@ -120,27 +110,6 @@ export function harbor(canvas,pin,screen=canvas){
   returning=null
   return [x,y]
  }
- function toggle(event){
-  const {left,top,width,height}=canvas.getBoundingClientRect()
-  if(!width||!height)return
-  const position=event.detail>0?[event.clientX-left,event.clientY-top]
-   :displayed||sunPosition(horizon*dy,true)
-  const unlock=!!pin.point
-  pin.set(unlock?null:[clamp(position[0]/width),clamp(position[1]/height)])
-  if(unlock)pointer=position
-  changed=true
- }
- function reset(){
-  pointer=displayed=returning=null
-  changed=true
- }
- canvas.addEventListener('click',event=>{if(event.button===0)toggle(event)})
- canvas.addEventListener('keydown',event=>{
-  if(event.key===' '||event.key==='Enter'){
-   event.preventDefault()
-   if(!event.repeat)toggle(event)
-  }
- })
  window.addEventListener('pointermove',track,{passive:true})
  canvas.addEventListener('pointerdown',track,{passive:true})
  document.documentElement.addEventListener('pointerleave',release)
@@ -156,9 +125,7 @@ export function harbor(canvas,pin,screen=canvas){
   horizon=Math.round((mobile?.81:tall?.746:.722)*m)
   sx=Math.round(n*(mobile?.46:.667))
   radius=Math.min(6.7*dy,.057*W)
-  if(screen===canvas){
-   canvas.width=Math.ceil(W*dpr);canvas.height=Math.ceil(H*dpr)
-  }
+  canvas.width=Math.ceil(W*dpr);canvas.height=Math.ceil(H*dpr)
   ctx.setTransform(dpr,0,0,dpr,0,0)
   ctx.font='bold '+(dy*1.05)+'px "Courier New",monospace'
   ctx.textBaseline='middle';ctx.textAlign='center'
@@ -287,7 +254,8 @@ export function harbor(canvas,pin,screen=canvas){
     }
    }
   }
-  reset()
+  pointer=displayed=returning=null
+  changed=true
  }
  // Layer the colors by solar height, with the deepest reds near the horizon.
  // The five sky samples run from the zenith down to the waterline.
@@ -300,7 +268,7 @@ export function harbor(canvas,pin,screen=canvas){
   [.33,  [[43,125,201],[90,157,217],[161,189,224],[246,203,177],[255,230,177],[61,121,164],[12,37,62]]],
   [.49,  [[36,143,223],[61,160,229],[86,176,234],[139,204,242],[173,222,247],[36,122,173],[12,37,62]]]
  ]
- function paintAtmosphere(t,waterY,day,altitude,light,firstRow){
+ function paintAtmosphere(t,waterY,day,altitude){
   const waterline=waterY/H
   // Match the reference sky without moving the sun or changing the ASCII scene.
   const rest=12*dy
@@ -319,13 +287,7 @@ export function harbor(canvas,pin,screen=canvas){
   const blend=lerp(phase,smooth(phase),.45)
   const stops=[0,.25*waterline,.5*waterline,.8*waterline,waterline,Math.min(1,waterline+.01),1]
   const atmosphere=ctx.createLinearGradient(0,0,0,H)
-  const palette=a.map((color,i)=>mix(color,b[i],blend))
-  palette.forEach((color,i)=>atmosphere.addColorStop(stops[i],rgb(color)))
-  if(!gallery){
-   const surface=palette[5],deep=palette[6]
-   const tint=rgb(mix(surface,[232,245,255],.78))
-   water={surface:rgb(surface),deep:rgb(deep),tint,dx,dy,n,horizon,H,firstRow,day,light,sx}
-  }
+  for(let i=0;i<stops.length;i++)atmosphere.addColorStop(stops[i],rgb(mix(a[i],b[i],blend)))
   ctx.globalAlpha=1
   ctx.fillStyle=atmosphere
   ctx.fillRect(0,0,W,H)
@@ -347,11 +309,6 @@ export function harbor(canvas,pin,screen=canvas){
  }
  function frame(time,paused=false){
   changed=false
-  const offset=screen===canvas?0:Math.max(0,window.scrollY)
-  ctx.setTransform(dpr,0,0,dpr,0,-offset*dpr)
-  ctx.font='bold '+(dy*1.05)+'px "Courier New",monospace'
-  ctx.clearRect(0,offset,W,screen.height/dpr)
-  const firstRow=gallery?m:Math.ceil(horizon+(m-horizon)*.82)
   const t=time/1000,waterY=horizon*dy
   displayed=sunPosition(waterY,paused)
   const [sunX,sunY]=displayed
@@ -405,14 +362,12 @@ export function harbor(canvas,pin,screen=canvas){
    horiz[x]=warmth*exp(-distance*distance)
   }
   // Each location resolves to one glyph. Foreground geometry eclipses the sun.
-  for(let y=Math.max(0,Math.floor(offset/dy)-1);y<firstRow;y++){
+  for(let y=0;y<m;y++){
    const py=(y+.5)*dy,a=horizon-y,distY=py-sunY
    const band=wave(30,0,a)
    const skyHue=wave(35,9,a),horizonWarmth=wave(16,0,a)
    const ripple=.94+.06*Math.sin(y*.76+t*1.65)
-   const depth=-a/(m-horizon)
-   const fade=gallery?wave(.96,.12,depth):1-.33*wave(.14,.80,depth)
-   const glimmer=gallery?1:1-wave(.35,.78,depth)
+   const fade=wave(.96,.12,-a/(m-horizon))
    for(let x=0;x<n;x++){
     const i=x+n*y,cell=cells[i]
     const distX=(x+.5)*dx-sunX
@@ -496,22 +451,24 @@ export function harbor(canvas,pin,screen=canvas){
      }
     }
     if(fade<.01)continue
-    const {q,rip,k:water,color:sea}=currentAt(x,y,t,sx,horizon,light,day,fade)
+    const q=noise2(x*.15+t*.43,y*4,7),rip=noise2(x*.35-t*.52,y*5,19)
     const trail=u>7&&u<43?wave(43,7,u)*exp(-((v-.06*(u-7))**2)/1.4):0
     const reflection=v>0&&v<5&&u>0&&u<11?wave(5,0,v):0
     const waveX=distX/dx+8*(q-.5)
-    const path=exp(-(waveX*waveX)/(44-a*9+Math.max(0,altitude)/dy*1.6))*transmission*above*glimmer
+    const path=exp(-(waveX*waveX)/(44-a*9+Math.max(0,altitude)/dy*1.6))*transmission*above
+    const shade=1-.74*exp(-((x-sx)**2)/(400-a*16))
+    const water=(.66*q+.34*rip)*fade*shade*(.51+.48*light)+.22*day*fade
     const col=Math.round(x+2.8*(rip-.5))
-    const lamps=(waterLights[col]||0)*exp(a*.12)*Math.max(0,q*1.8-.65)*windowDusk*glimmer
-    const k=water+lamps*.6+(.43+.57*rip)*(path*.58*fade+halo*.35*glimmer+reflection*.28+trail*.52)
+    const lamps=(waterLights[col]||0)*exp(a*.12)*Math.max(0,q*1.8-.65)*windowDusk
+    const k=water+lamps*.6+(.43+.57*rip)*(path*.58*fade+halo*.35+reflection*.28+trail*.52)
     if(k<.19)continue
-    const color=trail>.24?'#95b9d2':lamps>.1?'#ffc573':path>.28||halo*glimmer>.45||reflection>.5?path>.76?sunColor:glint:q>.74&&a>-7&&horiz[x]>.36?glint:sea
+    const sea=day>.6&&q>.57?'#bbf1ff':waterColors[Math.round(clamp(light*.6+day*.3+q*.12)*32)]
+    const color=trail>.24?'#95b9d2':lamps>.1?'#ffc573':path>.28||halo>.45||reflection>.5?path>.76?sunColor:glint:q>.74&&a>-7&&horiz[x]>.36?glint:sea
     write(pick(' ..:--=~++#%@',k),color,k*1.17)
    }
   }
-  paintAtmosphere(t,waterY,day,altitude,light,firstRow)
+  paintAtmosphere(t,waterY,day,altitude)
   paintText()
-  ctx.setTransform(dpr,0,0,dpr,0,0)
  }
  function paintText(){
   for(let i=0;i<glyphs.length;i++){
@@ -527,5 +484,5 @@ export function harbor(canvas,pin,screen=canvas){
   }
   ctx.globalAlpha=1
  }
- return {build,frame,reset,get water(){return water},get changed(){return changed||!!returning}}
+ return {build,frame,get changed(){return changed||!!returning}}
 }
