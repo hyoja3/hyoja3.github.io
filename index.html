@@ -6,9 +6,9 @@
 <meta name="theme-color" content="#080f19">
 <meta name="description" content="Jaehyoung Park, a Computer Science undergraduate at Stony Brook University studying 3D and 4D vision, computer graphics, and generative AI.">
 <title>Jaehyoung Park | Computer Science</title>
-<link rel="stylesheet" href="./style.css?v=12">
+<link rel="stylesheet" href="./style.css?v=19">
 <link rel="icon" href="./jp.svg">
-<script type="module" src="./main.js?v=18"></script>
+<script type="module" src="./main.js?v=19"></script>
 </head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -22,9 +22,12 @@
 <nav id="nav" aria-label="Main"><a href="#home" aria-current="location">Home</a><a href="#about">About</a><a href="#research">Research</a><a href="#projects">Projects</a></nav>
 <div class="tools"><button id="menu" aria-controls="nav" aria-expanded="false" aria-label="Menu"><svg><path d="M2 8h20M2 16h20"/></svg></button></div>
 </div></header>
+<p id="sunHelp" hidden>Move the pointer across the harbor to change the light. Click to pin the sun or click again to release it. With the canvas focused, press Enter or Space to toggle.</p>
+<canvas id="river" aria-hidden="true"></canvas>
+<canvas id="letters" aria-hidden="true"></canvas>
 <main>
 <section id="home" aria-labelledby="name">
-<canvas id="harbor" role="img" aria-label="Liberty Harbor in ASCII. Move the pointer or touch the scene to position the sun behind the Statue of Liberty and Manhattan."></canvas>
+<canvas id="harbor" role="button" tabindex="0" aria-label="Pin sun over Liberty Harbor" aria-pressed="false" aria-describedby="sunHelp"></canvas>
 <div class="wrap intro">
 <div class="hello"><span>&gt;</span> Hello, I'm<span class="cursor">_</span></div>
 <h1 id="name">Jaehyoung Park</h1>
@@ -67,7 +70,7 @@
 </div>
 <div class="wrap footbar">
 <a class="scroll" href="#about"><svg viewBox="0 0 20 28"><rect x="2" y="1" width="16" height="26" rx="8"/><path d="M10 7v5"/></svg>Scroll to explore</a>
-<div class="controls"><button id="motion" aria-label="Pause animation"><svg><use href="#pause"/></svg></button><button id="view" title="View artwork" aria-label="View artwork"><svg><use href="#expand"/></svg></button></div>
+<div class="controls"><span class="pin-hint" aria-hidden="true"></span><button id="motion" aria-label="Pause animation"><svg><use href="#pause"/></svg></button><button id="view" title="View artwork" aria-label="View artwork"><svg><use href="#expand"/></svg></button></div>
 </div>
 </section>
 <section class="wrap info" id="about">
@@ -153,5 +156,5 @@
 </section>
 </main>
 <footer class="wrap"><span>© 2026 Jaehyoung Park</span><a href="#home">Back to top</a></footer>
-<dialog aria-label="Harbor Liberty Dawn"><div class="gallery"><canvas id="expanded" aria-label="Interactive ASCII harbor. Move the pointer to position the sun."></canvas><div class="caption"><button id="galleryMotion" aria-label="Pause animation"><svg><use href="#pause"/></svg></button><button id="exit" aria-label="Close artwork"><svg><use href="#close"/></svg></button></div></div></dialog>
+<dialog aria-label="Harbor Liberty Dawn"><div class="gallery"><canvas id="expanded" role="button" tabindex="0" aria-label="Pin sun over Liberty Harbor" aria-pressed="false" aria-describedby="sunHelp"></canvas><div class="caption"><span class="pin-hint" aria-hidden="true"></span><button id="galleryMotion" aria-label="Pause animation"><svg><use href="#pause"/></svg></button><button id="exit" aria-label="Close artwork"><svg><use href="#close"/></svg></button></div></div></dialog>
 </body></html>

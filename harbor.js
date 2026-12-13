@@ -74,13 +74,15 @@ const vessel=[
  ' _|:.:.:|_ ',
  ' \\=======/ '
 ]
-export function harbor(canvas){
+export function harbor(canvas,pin){
  const ctx=canvas.getContext('2d')
  const home=canvas.closest('section')
  const gallery=!home
  let W,H,dx,dy,n,m,horizon,sx,mobile,cells,stars,skyGrain,clouds,skyline,seaStart,radius,windows,waterLights,glyphs,inks,levels,glows,dpr
+ let water,platformReference
  let pointer=null,displayed=null,returning=null,changed=false
  function track(event){
+  if(pin.point)return
   if(gallery?!canvas.closest('dialog').open:document.querySelector('dialog[open]'))return
   const box=canvas.getBoundingClientRect()
   if(event.clientY<box.top||event.clientY>=box.bottom||
@@ -91,12 +93,13 @@ export function harbor(canvas){
  }
  function release(){
   // Start once per gesture, even during a long stream of scroll events.
-  if(!pointer)return
+  if(pin.point||!pointer)return
   pointer=null
   if(displayed)returning={from:displayed,start:performance.now()}
   changed=true
  }
  function sunPosition(waterY,paused){
+  if(pin.point)return [pin.point[0]*W,pin.point[1]*H]
   if(pointer)return pointer
   const x=W*(mobile?.69:.795),y=waterY-dy*12
   if(returning&&!paused){
@@ -109,6 +112,27 @@ export function harbor(canvas){
   returning=null
   return [x,y]
  }
+ function toggle(event){
+  const {left,top,width,height}=canvas.getBoundingClientRect()
+  if(!width||!height)return
+  const position=event.detail>0?[event.clientX-left,event.clientY-top]
+   :displayed||sunPosition(horizon*dy,true)
+  const unlock=!!pin.point
+  pin.set(unlock?null:[clamp(position[0]/width),clamp(position[1]/height)])
+  if(unlock)pointer=position
+  changed=true
+ }
+ function reset(){
+  pointer=displayed=returning=null
+  changed=true
+ }
+ canvas.addEventListener('click',event=>{if(event.button===0)toggle(event)})
+ canvas.addEventListener('keydown',event=>{
+  if(event.key===' '||event.key==='Enter'){
+   event.preventDefault()
+   if(!event.repeat)toggle(event)
+  }
+ })
  window.addEventListener('pointermove',track,{passive:true})
  canvas.addEventListener('pointerdown',track,{passive:true})
  document.documentElement.addEventListener('pointerleave',release)
@@ -194,6 +218,26 @@ export function harbor(canvas){
     ink(sx+i,horizon+j,j===2?'=':pick(':.+*#@%',r),j===-height&&r>.53?'#94b6c7':'#6387a3',j===2?.67:r*.74+.16)
    }
   }
+  // Measure coverage by the stepped foundation directly below the resting sun.
+  // On very wide screens, keep the calibration disk over the right-hand steps.
+  const center=Math.min(W*(mobile?.69:.795),(sx+47)*dx-radius)
+  const slices=512
+  const profile=Array.from({length:slices},(_,i)=>{
+   const u=(i+.5)*2/slices-1
+   const col=Math.floor((center+radius*u)/dx)
+   let row=horizon
+   while(row>0&&cells[(row-1)*n+col]?.material==='land')row--
+   return [(horizon-row)*dy,radius*Math.sqrt(1-u*u)]
+  })
+  let low=0,high=12*dy
+  for(let step=0;step<18;step++){
+   const alt=(low+high)/2
+   let area=0
+   for(const [top,half] of profile)area+=clamp(top-alt+half,0,2*half)
+   if(area*2/(slices*Math.PI*radius)>.20)low=alt
+   else high=alt
+  }
+  platformReference=(low+high)/2
   // Engraved copper highlights, with a separate flame and crown.
   material="copper"
   statue.forEach((line,j)=>{
@@ -233,24 +277,51 @@ export function harbor(canvas){
     }
    }
   }
-  pointer=displayed=returning=null
-  changed=true
+  reset()
  }
- function paintAtmosphere(t,waterY,day,dusk){
+ // Layer the colors by solar height, with the deepest reds near the horizon.
+ // The five sky samples run from the zenith down to the waterline.
+ const skies=[
+  [0,    [[2,4,10],[3,6,13],[4,7,15],[6,9,19],[7,11,22],[14,26,46],[8,15,25]]],
+  [.042, [[5,9,20],[9,13,28],[18,19,39],[44,29,52],[102,45,54],[25,29,49],[8,15,25]]],
+  [.083, [[34,24,55],[88,36,67],[158,50,65],[211,70,56],[236,128,69],[70,47,65],[12,18,34]]],
+  [.125, [[84,39,76],[146,51,78],[203,74,70],[232,116,67],[246,174,99],[92,63,79],[14,26,45]]],
+  [.21,  [[65,75,138],[140,99,147],[218,123,124],[242,160,102],[249,206,143],[89,93,126],[14,32,55]]],
+  [.33,  [[43,125,201],[90,157,217],[161,189,224],[246,203,177],[255,230,177],[61,121,164],[12,37,62]]],
+  [.49,  [[36,143,223],[61,160,229],[86,176,234],[139,204,242],[173,222,247],[36,122,173],[12,37,62]]]
+ ]
+ function paintAtmosphere(t,waterY,day,altitude,light,glint,above,transmission){
   const waterline=waterY/H
+  // Match the reference sky without moving the sun or changing the ASCII scene.
+  const rest=12*dy
+  const reference=platformReference
+  const presetTone=reference<=rest?.125*reference/rest:.125+.365*(reference-rest)/(.49*H-rest)
+  const nominal=.125+.365*(altitude-rest)/(.49*H-rest)
+  const height=altitude<=rest
+   ? presetTone*altitude/rest
+   : nominal-(.125-presetTone)*wave(.33,.125,nominal)
+  const skyAltitude=altitude<=0?altitude:height<=.125?rest*height/.125:rest+(.49*H-rest)*(height-.125)/.365
+  const skyDusk=1-wave(-.075,.113,skyAltitude/H)
+  let k=1
+  while(k<skies.length-1&&height>skies[k][0])k++
+  const [low,a]=skies[k-1],[high,b]=skies[k]
+  const phase=clamp((height-low)/(high-low))
+  const blend=lerp(phase,smooth(phase),.45)
+  const stops=[0,.25*waterline,.5*waterline,.8*waterline,waterline,Math.min(1,waterline+.01),1]
   const atmosphere=ctx.createLinearGradient(0,0,0,H)
-  // Keep twilight navy and deepen it as the sun moves below the horizon.
-  const skyTone=(evening,night,noon)=>rgb(mix(mix(evening,night,dusk),noon,day))
-  atmosphere.addColorStop(0,skyTone([4,8,17],[2,4,10],[36,143,223]))
-  atmosphere.addColorStop(waterline*.5,skyTone([7,12,24],[4,7,15],[86,176,234]))
-  atmosphere.addColorStop(waterline,skyTone([12,20,36],[7,11,22],[173,222,247]))
-  atmosphere.addColorStop(Math.min(1,waterline+.01),rgb(mix([14,26,46],[36,122,173],day)))
-  atmosphere.addColorStop(1,rgb(mix([8,15,25],[12,37,62],day)))
+  const palette=a.map((color,i)=>mix(color,b[i],blend))
+  palette.forEach((color,i)=>atmosphere.addColorStop(stops[i],rgb(color)))
+  if(!gallery){
+   const surface=palette[5],deep=palette[6]
+   const tint=rgb(mix(surface,[232,245,255],.78))
+   water={surface:rgb(surface),deep:rgb(deep),tint,dx,dy,n,m,horizon,H,
+    column:displayed[0]/dx,day,light,glint,above,transmission,altitude,sx,waterColors}
+  }
   ctx.globalAlpha=1
   ctx.fillStyle=atmosphere
   ctx.fillRect(0,0,W,H)
 
-  const starlight=wave(.32,0,day)*(.36+.64*dusk)
+  const starlight=wave(.100,0,height)*(.36+.64*skyDusk)
   if(starlight>.01){
    ctx.fillStyle='#c2d8ff'
    for(const star of stars){
@@ -325,7 +396,8 @@ export function harbor(canvas){
    const band=wave(30,0,a)
    const skyHue=wave(35,9,a),horizonWarmth=wave(16,0,a)
    const ripple=.94+.06*Math.sin(y*.76+t*1.65)
-   const fade=wave(.96,.12,-a/(m-horizon))
+   const depth=-a/(m-horizon)
+   const fade=wave(.96,.12,depth)+(gallery?0:.61*wave(.50,.99,depth))
    for(let x=0;x<n;x++){
     const i=x+n*y,cell=cells[i]
     const distX=(x+.5)*dx-sunX
@@ -425,7 +497,7 @@ export function harbor(canvas){
     write(pick(' ..:--=~++#%@',k),color,k*1.17)
    }
   }
-  paintAtmosphere(t,waterY,day,dusk)
+  paintAtmosphere(t,waterY,day,altitude,light,glint,above,transmission)
   paintText()
  }
  function paintText(){
@@ -442,5 +514,5 @@ export function harbor(canvas){
   }
   ctx.globalAlpha=1
  }
- return {build,frame,get changed(){return changed||!!returning}}
+ return {build,frame,reset,get water(){return water},get changed(){return changed||!!returning}}
 }

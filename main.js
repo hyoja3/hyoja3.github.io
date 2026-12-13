@@ -1,11 +1,26 @@
-import {harbor} from './harbor.js?v=18'
+import {harbor} from './harbor.js?v=19'
+import {currents} from './currents.js?v=19'
 const $=s=>document.querySelector(s)
 const header=$('header'),menu=$('#menu'),dialog=$('dialog')
 const sections=[...document.querySelectorAll('main>section')]
 const links=[...document.querySelectorAll('nav a')]
-const scene=harbor($('#harbor'))
+const flow=currents()
+const pin={
+ point:null,
+ set(point){
+  pin.point=point
+  document.body.classList.toggle('pinned',!!point)
+  for(const canvas of [$('#harbor'),$('#expanded')]){
+   canvas.setAttribute('aria-pressed',String(!!point))
+   canvas.setAttribute('aria-label',point?'Release sun over Liberty Harbor':'Pin sun over Liberty Harbor')
+  }
+  scene.reset()
+  expanded.reset()
+ }
+}
+const scene=harbor($('#harbor'),pin)
 const art=$('#expanded')
-const expanded=harbor(art)
+const expanded=harbor(art,pin)
 let elapsed=0,last=0,prev=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches
 function icon(el,id,label){
  el.querySelector('use').setAttribute('href','#'+id)
@@ -46,12 +61,16 @@ function sketch(c,k,t){
 }
 function render(force=false){
  if(dialog.open)return expanded.frame(elapsed,paused)
- if(force||scrollY<$('#home').offsetHeight)scene.frame(elapsed,paused)
+ if(force||scrollY<$('#home').offsetHeight||scene.changed){
+  scene.frame(elapsed,paused)
+  flow.setWater(scene.water)
+ }
+ flow.frame(performance.now(),elapsed)
  miniatures.forEach((c,k)=>{let r=c.getBoundingClientRect();if(force||r.bottom>0&&r.top<innerHeight)sketch(c,k,elapsed*.00028+.55)})
 }
 function draw(t){
  if(!paused)elapsed+=Math.min(t-last,90)
- const moved=dialog.open?expanded.changed:scene.changed&&scrollY<$('#home').offsetHeight
+ const moved=dialog.open?expanded.changed:scene.changed||flow.changed
  if(moved||(!paused&&t-prev>38)){
   render();prev=t
  }
@@ -59,13 +78,14 @@ function draw(t){
  requestAnimationFrame(draw)
 }
 function setMotion(){
+ flow.setPaused(paused)
  document.body.classList.toggle('paused',paused)
  for(let b of [$('#motion'),$('#galleryMotion')])icon(b,paused?'play':'pause',paused?'Play animation':'Pause animation')
 }
 $('#motion').onclick=$('#galleryMotion').onclick=()=>{paused=!paused;setMotion();render(true)}
 $('#view').onclick=()=>{dialog.showModal();expanded.build();expanded.frame(elapsed,paused)}
 $('#exit').onclick=()=>dialog.close()
-dialog.onclose=()=>render(true)
+dialog.onclose=()=>{scene.reset();render(true)}
 function refresh(){
  scene.build();render(true);scrollState()
 }
@@ -73,14 +93,3 @@ function refresh(){
 new ResizeObserver(()=>{if(dialog.open){expanded.build();expanded.frame(elapsed,paused)}}).observe(art)
 new ResizeObserver(refresh).observe($('#home'))
 setMotion();refresh();requestAnimationFrame(draw)
-
-const filters=document.querySelectorAll('.filters button')
-filters.forEach(button=>button.addEventListener('click',()=>{
- filters.forEach(b=>b.setAttribute('aria-pressed',String(b===button)))
- document.querySelectorAll('.work details').forEach(item=>{
-  item.hidden=button.dataset.group!=='all'&&item.dataset.group!==button.dataset.group
- })
- const projects=$('#projects')
- if(projects.getBoundingClientRect().top<0)projects.scrollIntoView({block:'start'})
- scrollState()
-}))
