@@ -74,8 +74,16 @@ const vessel=[
  ' _|:.:.:|_ ',
  ' \\=======/ '
 ]
-export function harbor(canvas,pin){
- const ctx=canvas.getContext('2d')
+// The harbor and the text use the same rows, clock and water material.
+export function currentAt(x,row,t,sx,horizon,light,day,fade){
+ const q=noise2(x*.15+t*.43,row*4,7),rip=noise2(x*.35-t*.52,row*5,19)
+ const shade=1-.74*wave(36,10,row-horizon)*exp(-((x-sx)**2)/(400+(row-horizon)*16))
+ const k=((.66*q+.34*rip)*shade*(.51+.48*light)+.22*day)*fade
+ const color=day>.6&&q>.57?'#bbf1ff':waterColors[Math.round(clamp(light*.6+day*.3+q*.12)*32)]
+ return {q,rip,k,color}
+}
+export function harbor(canvas,pin,screen=canvas){
+ const ctx=screen.getContext('2d')
  const home=canvas.closest('section')
  const gallery=!home
  let W,H,dx,dy,n,m,horizon,sx,mobile,cells,stars,skyGrain,clouds,skyline,seaStart,radius,windows,waterLights,glyphs,inks,levels,glows,dpr
@@ -148,7 +156,9 @@ export function harbor(canvas,pin){
   horizon=Math.round((mobile?.81:tall?.746:.722)*m)
   sx=Math.round(n*(mobile?.46:.667))
   radius=Math.min(6.7*dy,.057*W)
-  canvas.width=Math.ceil(W*dpr);canvas.height=Math.ceil(H*dpr)
+  if(screen===canvas){
+   canvas.width=Math.ceil(W*dpr);canvas.height=Math.ceil(H*dpr)
+  }
   ctx.setTransform(dpr,0,0,dpr,0,0)
   ctx.font='bold '+(dy*1.05)+'px "Courier New",monospace'
   ctx.textBaseline='middle';ctx.textAlign='center'
@@ -290,7 +300,7 @@ export function harbor(canvas,pin){
   [.33,  [[43,125,201],[90,157,217],[161,189,224],[246,203,177],[255,230,177],[61,121,164],[12,37,62]]],
   [.49,  [[36,143,223],[61,160,229],[86,176,234],[139,204,242],[173,222,247],[36,122,173],[12,37,62]]]
  ]
- function paintAtmosphere(t,waterY,day,altitude,light,glint,above,transmission){
+ function paintAtmosphere(t,waterY,day,altitude,light,firstRow){
   const waterline=waterY/H
   // Match the reference sky without moving the sun or changing the ASCII scene.
   const rest=12*dy
@@ -314,8 +324,7 @@ export function harbor(canvas,pin){
   if(!gallery){
    const surface=palette[5],deep=palette[6]
    const tint=rgb(mix(surface,[232,245,255],.78))
-   water={surface:rgb(surface),deep:rgb(deep),tint,dx,dy,n,m,horizon,H,
-    column:displayed[0]/dx,day,light,glint,above,transmission,altitude,sx,waterColors}
+   water={surface:rgb(surface),deep:rgb(deep),tint,dx,dy,n,horizon,H,firstRow,day,light,sx}
   }
   ctx.globalAlpha=1
   ctx.fillStyle=atmosphere
@@ -338,6 +347,11 @@ export function harbor(canvas,pin){
  }
  function frame(time,paused=false){
   changed=false
+  const offset=screen===canvas?0:Math.max(0,window.scrollY)
+  ctx.setTransform(dpr,0,0,dpr,0,-offset*dpr)
+  ctx.font='bold '+(dy*1.05)+'px "Courier New",monospace'
+  ctx.clearRect(0,offset,W,screen.height/dpr)
+  const firstRow=gallery?m:Math.ceil(horizon+(m-horizon)*.82)
   const t=time/1000,waterY=horizon*dy
   displayed=sunPosition(waterY,paused)
   const [sunX,sunY]=displayed
@@ -391,13 +405,14 @@ export function harbor(canvas,pin){
    horiz[x]=warmth*exp(-distance*distance)
   }
   // Each location resolves to one glyph. Foreground geometry eclipses the sun.
-  for(let y=0;y<m;y++){
+  for(let y=Math.max(0,Math.floor(offset/dy)-1);y<firstRow;y++){
    const py=(y+.5)*dy,a=horizon-y,distY=py-sunY
    const band=wave(30,0,a)
    const skyHue=wave(35,9,a),horizonWarmth=wave(16,0,a)
    const ripple=.94+.06*Math.sin(y*.76+t*1.65)
    const depth=-a/(m-horizon)
-   const fade=wave(.96,.12,depth)+(gallery?0:.61*wave(.50,.99,depth))
+   const fade=gallery?wave(.96,.12,depth):1-.33*wave(.14,.80,depth)
+   const glimmer=gallery?1:1-wave(.35,.78,depth)
    for(let x=0;x<n;x++){
     const i=x+n*y,cell=cells[i]
     const distX=(x+.5)*dx-sunX
@@ -481,24 +496,22 @@ export function harbor(canvas,pin){
      }
     }
     if(fade<.01)continue
-    const q=noise2(x*.15+t*.43,y*4,7),rip=noise2(x*.35-t*.52,y*5,19)
+    const {q,rip,k:water,color:sea}=currentAt(x,y,t,sx,horizon,light,day,fade)
     const trail=u>7&&u<43?wave(43,7,u)*exp(-((v-.06*(u-7))**2)/1.4):0
     const reflection=v>0&&v<5&&u>0&&u<11?wave(5,0,v):0
     const waveX=distX/dx+8*(q-.5)
-    const path=exp(-(waveX*waveX)/(44-a*9+Math.max(0,altitude)/dy*1.6))*transmission*above
-    const shade=1-.74*exp(-((x-sx)**2)/(400-a*16))
-    const water=(.66*q+.34*rip)*fade*shade*(.51+.48*light)+.22*day*fade
+    const path=exp(-(waveX*waveX)/(44-a*9+Math.max(0,altitude)/dy*1.6))*transmission*above*glimmer
     const col=Math.round(x+2.8*(rip-.5))
-    const lamps=(waterLights[col]||0)*exp(a*.12)*Math.max(0,q*1.8-.65)*windowDusk
-    const k=water+lamps*.6+(.43+.57*rip)*(path*.58*fade+halo*.35+reflection*.28+trail*.52)
+    const lamps=(waterLights[col]||0)*exp(a*.12)*Math.max(0,q*1.8-.65)*windowDusk*glimmer
+    const k=water+lamps*.6+(.43+.57*rip)*(path*.58*fade+halo*.35*glimmer+reflection*.28+trail*.52)
     if(k<.19)continue
-    const sea=day>.6&&q>.57?'#bbf1ff':waterColors[Math.round(clamp(light*.6+day*.3+q*.12)*32)]
-    const color=trail>.24?'#95b9d2':lamps>.1?'#ffc573':path>.28||halo>.45||reflection>.5?path>.76?sunColor:glint:q>.74&&a>-7&&horiz[x]>.36?glint:sea
+    const color=trail>.24?'#95b9d2':lamps>.1?'#ffc573':path>.28||halo*glimmer>.45||reflection>.5?path>.76?sunColor:glint:q>.74&&a>-7&&horiz[x]>.36?glint:sea
     write(pick(' ..:--=~++#%@',k),color,k*1.17)
    }
   }
-  paintAtmosphere(t,waterY,day,altitude,light,glint,above,transmission)
+  paintAtmosphere(t,waterY,day,altitude,light,firstRow)
   paintText()
+  ctx.setTransform(dpr,0,0,dpr,0,0)
  }
  function paintText(){
   for(let i=0;i<glyphs.length;i++){

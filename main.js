@@ -1,5 +1,5 @@
-import {harbor} from './harbor.js?v=19'
-import {currents} from './currents.js?v=19'
+import {harbor} from './harbor.js?v=20'
+import {currents} from './currents.js?v=20'
 const $=s=>document.querySelector(s)
 const header=$('header'),menu=$('#menu'),dialog=$('dialog')
 const sections=[...document.querySelectorAll('main>section')]
@@ -18,7 +18,7 @@ const pin={
   expanded.reset()
  }
 }
-const scene=harbor($('#harbor'),pin)
+const scene=harbor($('#harbor'),pin,$('#river'))
 const art=$('#expanded')
 const expanded=harbor(art,pin)
 let elapsed=0,last=0,prev=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -61,11 +61,12 @@ function sketch(c,k,t){
 }
 function render(force=false){
  if(dialog.open)return expanded.frame(elapsed,paused)
- if(force||scrollY<$('#home').offsetHeight||scene.changed){
+ const drawHarbor=force||scrollY<$('#home').offsetHeight||scene.changed
+ if(drawHarbor){
   scene.frame(elapsed,paused)
   flow.setWater(scene.water)
  }
- flow.frame(performance.now(),elapsed)
+ flow.frame(performance.now(),elapsed,drawHarbor)
  miniatures.forEach((c,k)=>{let r=c.getBoundingClientRect();if(force||r.bottom>0&&r.top<innerHeight)sketch(c,k,elapsed*.00028+.55)})
 }
 function draw(t){
