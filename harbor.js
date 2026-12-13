@@ -83,7 +83,8 @@ export function harbor(canvas){
  function track(event){
   if(gallery?!canvas.closest('dialog').open:document.querySelector('dialog[open]'))return
   const box=canvas.getBoundingClientRect()
-  if(event.clientY<box.top||event.clientY>box.bottom)return
+  if(event.clientY<box.top||event.clientY>=box.bottom||
+     event.clientX<box.left||event.clientX>=box.right)return release()
   pointer=[event.clientX-box.left,event.clientY-box.top]
   returning=null
   changed=true
@@ -99,7 +100,7 @@ export function harbor(canvas){
   if(pointer)return pointer
   const x=W*(mobile?.69:.795),y=waterY-dy*12
   if(returning&&!paused){
-   const progress=(performance.now()-returning.start)/900
+   const progress=(performance.now()-returning.start)/450
    if(progress<1){
     const [fromX,fromY]=returning.from,ease=smooth(progress)
     return [lerp(fromX,x,ease),lerp(fromY,y,ease)]
