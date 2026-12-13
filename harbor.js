@@ -79,7 +79,7 @@ export function harbor(canvas){
  const home=canvas.closest('section')
  const gallery=!home
  let W,H,dx,dy,n,m,horizon,sx,mobile,cells,stars,skyGrain,clouds,skyline,seaStart,radius,windows,waterLights,glyphs,inks,levels,glows,dpr
- let platformReference
+ let torchX,platformReference
  let pointer=null,displayed=null,returning=null,changed=false
  function track(event){
   if(gallery?!canvas.closest('dialog').open:document.querySelector('dialog[open]'))return
@@ -217,6 +217,7 @@ export function harbor(canvas){
   platformReference=(low+high)/2
   // Engraved copper highlights, with a separate flame and crown.
   material="copper"
+  let flameColumns=0,flameCount=0
   statue.forEach((line,j)=>{
    for(let i=0;i<line.length;i++){
     let ch=line[i],x=sx+i-17,y=horizon-statue.length+j-3
@@ -224,11 +225,13 @@ export function harbor(canvas){
     let fire=j<4,base=j>=38,r=R(),edge=i===line.length-1||line[i+1]===' '
     let high=edge||ch==='='||ch==='/'||j<17
     let bright=high?.99:(ch==='@'?.88:ch==='%'?.66:.4)+r*.15
+    if(fire){flameColumns+=x;flameCount++}
     material=fire?'fire':base?'stone':'copper'
     ink(x,y,ch,fire?'#ffcb74':'',bright)
     cells[x+n*y].normal=clamp((i-16)/11,-1,1)
    }
   })
+  torchX=flameColumns/flameCount
   // Assign each office a stable switching time, intensity and lamp color.
   const lamps=rng(96)
   windows=[];waterLights=new Float32Array(n)
@@ -361,6 +364,9 @@ export function harbor(canvas){
    const distance=((x+.5)*dx-sunX)/Math.max(W*.125,radius*2.7)
    horiz[x]=warmth*exp(-distance*distance)
   }
+  // The reflected flame follows the flicker at the base of the torch.
+  const flicker=row=>.91+.09*Math.sin(7*t+row)
+  const torchPower=flicker(horizon-statue.length)*(.64+.22*windowDusk-.61*day)
   // Each location resolves to one glyph. Foreground geometry eclipses the sun.
   for(let y=0;y<m;y++){
    const py=(y+.5)*dy,a=horizon-y,distY=py-sunY
@@ -368,6 +374,7 @@ export function harbor(canvas){
    const skyHue=wave(35,9,a),horizonWarmth=wave(16,0,a)
    const ripple=.94+.06*Math.sin(y*.76+t*1.65)
    const fade=wave(.96,.12,-a/(m-horizon))
+   const torchRow=a<=-3?torchPower*wave(12,3,-a)*fade:0
    for(let x=0;x<n;x++){
     const i=x+n*y,cell=cells[i]
     const distX=(x+.5)*dx-sunX
@@ -410,7 +417,7 @@ export function harbor(canvas){
      let value=cell.opacity*(.56+.33*light+.17*halo)+rim
      let color=cell.color,ch=cell.ch
      if(cell.material==='fire'){
-      write(ch,color,.91+.09*Math.sin(7*t+y),3)
+      write(ch,color,flicker(y),3)
       continue
      }
      if(cell.beacon&&dusk>.4){
@@ -460,10 +467,17 @@ export function harbor(canvas){
     const water=(.66*q+.34*rip)*fade*shade*(.51+.48*light)+.22*day*fade
     const col=Math.round(x+2.8*(rip-.5))
     const lamps=(waterLights[col]||0)*exp(a*.12)*Math.max(0,q*1.8-.65)*windowDusk
-    const k=water+lamps*.6+(.43+.57*rip)*(path*.58*fade+halo*.35+reflection*.28+trail*.52)
+    // Bend a short, broken glint through the existing wave cells below the island.
+    let torch=0
+    if(torchRow>0&&Math.abs(x-torchX)<8){
+     const offset=x-torchX+4*(q-.5)+1.6*(rip-.5)
+     torch=torchRow*exp(-offset*offset/(3.6-a*.32))*(.38+.72*rip)*(1-clamp(path+trail))
+    }
+    const k=water+torch+lamps*.6+(.43+.57*rip)*(path*.58*fade+halo*.35+reflection*.28+trail*.52)
     if(k<.19)continue
     const sea=day>.6&&q>.57?'#bbf1ff':waterColors[Math.round(clamp(light*.6+day*.3+q*.12)*32)]
-    const color=trail>.24?'#95b9d2':lamps>.1?'#ffc573':path>.28||halo>.45||reflection>.5?path>.76?sunColor:glint:q>.74&&a>-7&&horiz[x]>.36?glint:sea
+    const color=torch>.14&&path<.28&&trail<.2?(torch>.4?'#ffda91':'#ffac56')
+     :trail>.24?'#95b9d2':lamps>.1?'#ffc573':path>.28||halo>.45||reflection>.5?path>.76?sunColor:glint:q>.74&&a>-7&&horiz[x]>.36?glint:sea
     write(pick(' ..:--=~++#%@',k),color,k*1.17)
    }
   }
