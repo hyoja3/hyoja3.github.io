@@ -86,26 +86,44 @@ const vessel=[
 const corona=tones([92,126,180],[246,183,77],20)
  .concat(tones([246,183,77],[255,239,135],12).slice(1))
 // Broad patches on the harbor grid. Each mark occupies one normal sky cell.
+// Bright highlands dominate the south. Broken maria form a crescent in the
+// northwest and a smaller chain across the eastern half of the disc.
 const moonFace=[
- '......++++++.........',
- '....+++....###.......',
- '...++...##....###....',
- '..++...#########.....',
- '.++....###..###......',
- '.+..##.......##.++++.',
- '...####..##......+++.',
- '...####..#..##.......',
- '.....#####..###......',
- '..##..##..........++.',
- '...#####...##....++..',
- '.....####......+++...',
- '..............++.....'
+ '+++++++++++++++++++++',
+ '+++++++..++++++++++++',
+ '++++++.+.++++++++++++',
+ '++++.####.++..+++++++',
+ '+++.####.++.##.++#.++',
+ '++.##...+++.##..+.+++',
+ '++.##+++++++.###.++++',
+ '+++.##.+++++++++.#+++',
+ '++++++.##.+++++++.+++',
+ '++++++.#.++++++++++++',
+ '+++++++++++++++++++++',
+ '+++++++++++++++++++++',
+ '+++++++++++++++++++++'
 ]
 const moonInk={
  '.':['@','#ffdf72',4],
  '#':['%','#d49a36',2],
  '+':['M','#fff5b3',4]
 }
+// Start the display from the ferry's position. Pausing the scene also stops
+// the trails and falling sparks, with no timers to restart on tab changes.
+const fireworks=[
+ {delay:0,    desktop:[.539,.313],phone:[.205,.555],scale:.85,colors:['#ffad70','#ffda83','#fff4c8']},
+ {delay:.83,  desktop:[.407,.188],phone:[.252,.468],scale:.74,colors:['#5ed6d6','#91edee','#e6ffff']},
+ {delay:1.56, desktop:[.504,.220],phone:[.144,.493],scale:1,colors:['#ff7786','#ffad85','#fff0ac']}
+].map((burst,i)=>{
+ const random=rng(174+i)
+ const count=i===2?38:28
+ const rays=Array.from({length:count},(_,j)=>{
+  const angle=(j+random()*.55)*2*Math.PI/count
+  const reach=(j%3===0?.63:1)*(.76+random()*.33)
+  return {vx:reach*Math.cos(angle),vy:reach*Math.sin(angle),life:1.12+random()*.58,seed:random()}
+ })
+ return {...burst,rays}
+})
 export function harbor(canvas,night=true){
  const ctx=canvas.getContext('2d')
  let W,H,dx,dy,n,m,horizon,sx,mobile,cells,stars,skyGrain,clouds,skyline,seaStart,radius,windows,waterLights,glyphs,inks,levels,glows,dpr
@@ -350,6 +368,51 @@ export function harbor(canvas,night=true){
   ctx.fillStyle=rgb(mix([8,14,25],[14,43,65],day))
   for(const span of skyline)ctx.fillRect(...span)
  }
+ function showFireworks(age,sunX,sunY){
+  // Use the same grid as the harbor, behind the birds, moon and skyline.
+  const spark=(x,y,ch,color,alpha,glow)=>{
+   const col=Math.floor(x/dx),row=Math.floor(y/dy),i=col+n*row
+   if(col<0||col>=n||row<0||row>=horizon||cells[i])return
+   if((x-sunX)**2+(y-sunY)**2<(radius+dy)**2)return
+   if(glyphs[i]!==32&&levels[i]>alpha*31)return
+   glyphs[i]=ch.charCodeAt(0);inks[i]=color
+   levels[i]=Math.round(31*clamp(alpha));glows[i]=glow
+  }
+  for(const {delay,desktop,phone,scale,colors,rays} of fireworks){
+   const t=age-delay-.72
+   if(t<-.72||t>1.7)continue
+   const [cx,cy]=mobile?phone:desktop
+   const size=scale*Math.min(W*(mobile?.139:.073),H*.115,dy*11)
+   const x=W*cx,y=H*cy
+   if(t<0){
+    // A tapering trail bends toward the center of each bloom.
+    const rise=Math.min(H*(mobile?.23:cx<.45?.089:.27),horizon*dy-y-dy*2)
+    const startX=mobile||cx<.45?x+size*.33:Math.max(x+size*.33,W*.565)
+    for(let k=0;k<7;k++){
+     const p=1+t/.72-k*dy/(rise*1.15)
+     if(p<0)break
+     spark(lerp(startX,x,p*p),y+rise*(1-p)*(.93-.39*p),
+       k===0?'*':k<3?'|':'.',colors[k?0:2],(1-k/7)*wave(0,.15,p),k?1:4)
+    }
+    continue
+   }
+   if(t<.31)spark(x,y,'*',colors[2],wave(.31,.11,t),5)
+   for(const {vx,vy,life,seed} of rays){
+    if(t>=life)continue
+    const alpha=wave(life,.45,t)*(.87+.13*Math.cos(17*t+seed*37))
+    for(let k=0;k<6;k++){
+     const dt=t-k*.05
+     if(dt<0)break
+     const r=size*(1-exp(-3.25*dt))
+     const px=x+r*vx+size*.045*dt*dt
+     const py=y+r*vy+size*.33*dt*dt
+     const head=k===0
+     const ch=head?(t<.29?'*':t<.77?(seed>.48?'+':'*'):seed>.56?':':'.'):k===1?'+':'.'
+     spark(px,py,ch,colors[head?(t<.2||seed>.84?2:1):0],alpha*(1-k*.17),head?4:1)
+    }
+   }
+  }
+ }
  function frame(time,reduceMotion=false){
   changed=false
   const t=time/1000,waterY=horizon*dy
@@ -374,7 +437,13 @@ export function harbor(canvas,night=true){
   const lightReachSquared=6.25*spreadSquared
   const sunCol=Math.min(n-1,Math.max(0,Math.floor(sunX/dx)))
   const transmission=.35+.65*wave(-radius,radius,seaStart[sunCol]*dy-sunY)
-  const ship=Math.round(n-across(t,n*.019,.65,n,35))
+  const speed=n*.019
+  const launchX=sx-Math.max(15,n*.074)
+  // Start five seconds before the first pass. The mast is five cells from the bow.
+  const phase=(n+35+5-launchX-speed*5)/(n+70)
+  const bow=n-across(t,speed,phase,n,35)
+  const ship=Math.round(bow)
+  const displayAge=(launchX-(bow+5))/speed
   const keel=horizon+Math.max(7,Math.round((m-horizon)*.38))
   glyphs.fill(32)
   glows.fill(0)
@@ -554,6 +623,8 @@ export function harbor(canvas,night=true){
     write(pick(' ..:--=~++#%@',k),color,k*1.17)
    }
   }
+  if(!reduceMotion&&nightMix===1&&displayAge>=0&&displayAge<4)
+   showFireworks(displayAge,sunX,sunY)
   paintAtmosphere(t,waterY,day,elevation)
   paintText()
  }
