@@ -138,8 +138,14 @@ export function harbor(canvas,night=true){
    // Exchange the two discs only once both are behind the horizon.
    nightMix=lerp(from,Number(night),wave(.30,.54,p))
    if(p<.42){
-    const a=wave(0,.42,p)
-    return [lerp(start[0],W*(.5+side*.33),a),lerp(start[1],Math.max(start[1],sink),a)]
+    // Set along a quarter ellipse, starting sideways and steepening at the horizon.
+    const angle=wave(0,.42,p)*Math.PI/2
+    const drop=Math.max(0,sink-start[1])
+    const reach=Math.min(.29*W,.10*W+.42*drop)
+    const room=(side>0?W-start[0]:start[0])-radius
+    // Near the edge, bend inward to keep the whole disc on screen.
+    const drift=side*(room<.12*W?-reach:Math.min(room,reach))
+    return [start[0]+drift*Math.sin(angle),start[1]+drop*(1-Math.cos(angle))]
    }
    if(p<1){
     // A single quadratic arc from the opposite shore to the live pointer.
