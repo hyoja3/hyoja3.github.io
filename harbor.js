@@ -427,9 +427,13 @@ export function harbor(canvas,night=true){
         // Vary the halo gently along each row while the lunar surface stays fixed.
         const inner=above*exp(-(d2-diskSquared)/(1.85*diskSquared))
         const shimmer=ripple+.011*Math.sin(x*.083+y*.41-t*.74)
-        const energy=falloff*(.36*inner+.57*halo+.17*diffuse)*(.97+.06*cloud)*shimmer
-        const density=energy*.58+.26*(grain-.5)
-        if(density>.055&&energy>.045){
+        const base=falloff*(.36*inner+.57*halo+.17*diffuse)*(.97+.06*cloud)
+        const visible=base*shimmer
+        const grainOffset=.26*(grain-.5)
+        // Keep the original footprint. Only intensify the variation in visible cells.
+        if(visible*.58+grainOffset>.055&&visible>.045){
+         const energy=base*(1+1.32*(shimmer-1))
+         const density=energy*.58+grainOffset
          const color=corona[Math.round(32*clamp(energy*1.08))]
          write(pick('...::--=++*x#%',density),color,Math.min(.9,energy*1.1))
         }
