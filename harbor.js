@@ -396,7 +396,8 @@ export function harbor(canvas,night=true){
    const py=(y+.5)*dy,a=horizon-y,distY=py-sunY
    const band=wave(30,0,a)
    const skyHue=wave(35,9,a),horizonWarmth=wave(16,0,a)
-   const ripple=.94+.06*Math.sin(y*.76+t*1.65)
+   // Use the same row motion for both lights, quieter and slower at night.
+   const ripple=moon?1+.029*Math.sin(y*.76+t*1.05):.94+.06*Math.sin(y*.76+t*1.65)
    const fade=wave(.96,.12,-a/(m-horizon))
    const torchRow=a<=-3?torchPower*wave(12,3,-a)*fade:0
    for(let x=0;x<n;x++){
@@ -423,14 +424,14 @@ export function harbor(canvas,night=true){
        const cloud=clouds[i]
        const falloff=wave(lightReachSquared,spreadSquared*.7,d2)
        if(moon){
-        // Moonlight follows the disc through a fixed field of fine sky grain.
-        // A tight inner glow fades into a broad, softer outer halo.
+        // Vary the halo gently along each row while the lunar surface stays fixed.
         const inner=above*exp(-(d2-diskSquared)/(1.85*diskSquared))
-        const energy=falloff*(.36*inner+.57*halo+.17*diffuse)*(.97+.06*cloud)
+        const shimmer=ripple+.011*Math.sin(x*.083+y*.41-t*.74)
+        const energy=falloff*(.36*inner+.57*halo+.17*diffuse)*(.97+.06*cloud)*shimmer
         const density=energy*.58+.26*(grain-.5)
         if(density>.055&&energy>.045){
          const color=corona[Math.round(32*clamp(energy*1.08))]
-         write(pick('...:::::++*x#%',density),color,Math.min(.9,energy*1.1))
+         write(pick('...::--=++*x#%',density),color,Math.min(.9,energy*1.1))
         }
         continue
        }
