@@ -103,6 +103,7 @@ const moonFace=[
  '....+++.++++++.+.....',
  '.......+++++.........'
 ]
+const moonBrightness=.8
 const moonInk={
  '.':['@','#ffdc7b',3],
  '#':['%','#d4a84f',2],
@@ -130,9 +131,9 @@ const fireworks=[
  })
  return {...burst,at:i*cadence,rays,light:hex(burst.colors[1])}
 })
+const inkRGB=ink=>ink[0]==='#'?hex(ink):ink.slice(4,-1).split(',').map(Number)
 function illuminate(ink,tint,strength){
- const base=ink[0]==='#'?hex(ink):ink.slice(4,-1).split(',').map(Number)
- return rgb(mix(base,tint,strength))
+ return rgb(mix(inkRGB(ink),tint,strength))
 }
 export function harbor(canvas,night=true){
  const ctx=canvas.getContext('2d')
@@ -230,7 +231,7 @@ export function harbor(canvas,night=true){
   ctx.textBaseline='middle';ctx.textAlign='center'
   glyphs=new Uint8Array(n*m)
   inks=new Array(n*m)
-  levels=new Uint8Array(n*m)
+  levels=new Float32Array(n*m)
   glows=new Uint8Array(n*m)
   cells=Array(n*m);stars=[];skyGrain=new Float32Array(n*horizon);clouds=new Float32Array(n*horizon);seaStart=new Int32Array(n).fill(horizon)
   let material
@@ -398,14 +399,32 @@ export function harbor(canvas,night=true){
   }
   return active
  }
- function showFireworks(active,sunX,sunY){
+ // Integrate the disc against the same solid spans used to draw the skyline.
+ // Fractional chords preserve narrow gaps around the crown, arms and torch.
+ function visibleMoon(cx,cy){
+  const bottom=horizon*dy
+  if(cy-radius>=bottom)return 0
+  const r2=radius*radius
+  const h=clamp((bottom-cy)/radius,-1,1)
+  let visible=r2*(Math.acos(-h)+h*Math.sqrt(1-h*h))
+  for(const [x,y,width] of skyline){
+   if(y>=bottom||y>=cy+radius||y+dy<=cy-radius||x>=cx+radius||x+width<=cx-radius)continue
+   const top=Math.max(y-cy,-radius),step=(Math.min(y+dy-cy,radius)-top)/4
+   for(let j=0;j<4;j++){
+    const v=top+(j+.5)*step
+    const half=Math.sqrt(Math.max(0,r2-v*v))
+    visible-=step*Math.max(0,Math.min(x+width,cx+half)-Math.max(x,cx-half))
+   }
+  }
+  return clamp(visible/(Math.PI*r2))
+ }
+ function collectSparks(active){
+  const sparks=new Map()
   const spark=(x,y,ch,color,alpha,glow,ascending=false)=>{
    const col=Math.floor(x/dx),row=Math.floor(y/dy),i=col+n*row
    if(col<0||col>=n||row<0||row>=m)return
-   if(!ascending&&(row>=horizon||cells[i]||glyphs[i]!==32&&levels[i]>alpha*31))return
-   if((x-sunX)**2+(y-sunY)**2<radius*radius&&row<horizon&&!cells[i])return
-   glyphs[i]=ch.charCodeAt(0);inks[i]=color
-   levels[i]=Math.round(31*clamp(alpha));glows[i]=glow
+   if(!ascending&&(row>=horizon||cells[i]))return
+   if(alpha>.01&&alpha>(sparks.get(i)?.alpha??0))sparks.set(i,{ch,color,alpha,glow})
   }
   for(const {t,x,y,startX,startY,size,colors,rays} of active){
    if(t<.19){
@@ -437,6 +456,18 @@ export function harbor(canvas,night=true){
     }
    }
   }
+  // Suppress the glyph behind each bright spark, restoring it as the ember fades.
+  for(const [i,{alpha}] of sparks)levels[i]*=1-.85*alpha
+  return sparks
+ }
+ function showFireworks(sparks){
+  for(const [i,{ch,color,alpha,glow}] of sparks){
+   ctx.globalAlpha=alpha
+   ctx.fillStyle=ctx.shadowColor=color
+   ctx.shadowBlur=glow*dpr*dy*.18
+   ctx.fillText(ch,(i%n+.5)*dx,(Math.floor(i/n)+.5)*dy)
+  }
+  ctx.shadowBlur=0;ctx.shadowColor='transparent';ctx.globalAlpha=1
  }
  function frame(time,reduceMotion=false){
   changed=false
@@ -461,7 +492,8 @@ export function harbor(canvas,night=true){
   const spreadSquared=spread*spread
   const lightReachSquared=6.25*spreadSquared
   const sunCol=Math.min(n-1,Math.max(0,Math.floor(sunX/dx)))
-  const transmission=.35+.65*wave(-radius,radius,seaStart[sunCol]*dy-sunY)
+  const reflected=moon?moonBrightness*visibleMoon(sunX,sunY)
+   :above*(.35+.65*wave(-radius,radius,seaStart[sunCol]*dy-sunY))
   // The mast travels from just outside the right edge to just past the left.
   // Start the first visible crossing 1.6 seconds before the first launch.
   const leadIn=crossingTime*.1875
@@ -484,7 +516,7 @@ export function harbor(canvas,night=true){
   const write=(ch,color,alpha,glow=0)=>{
    glyphs[index]=ch.charCodeAt(0)
    inks[index]=color
-   levels[index]=Math.round(31*clamp(alpha))
+   levels[index]=clamp(alpha)
    glows[index]=glow
   }
   const birds=new Map(),backlit=[]
@@ -507,6 +539,7 @@ export function harbor(canvas,night=true){
   // Each location resolves to one glyph. Foreground geometry eclipses the sun.
   for(let y=0;y<m;y++){
    const py=(y+.5)*dy,a=horizon-y,distY=py-sunY
+   const width=moon?43-a*4.7+Math.max(0,altitude)/dy*.55:44-a*9+Math.max(0,altitude)/dy*1.6
    const band=wave(30,0,a)
    const skyHue=wave(35,9,a),horizonWarmth=wave(16,0,a)
    // Use the same row motion for both lights, quieter and slower at night.
@@ -533,7 +566,7 @@ export function harbor(canvas,night=true){
         const row=Math.round(6*(1+distY/radius))
         const col=Math.round(10*(1+distX/radius))
         const [ch,ink,glow]=moonInk[moonFace[row][col]]
-        write(ch,ink,1,glow)
+        write(ch,ink,moonBrightness,glow)
        }else write(pick('%%#@M',grain),sunColor,.98)
       }else{
        // The light falls off through the same ASCII field as the sky.
@@ -548,14 +581,14 @@ export function harbor(canvas,night=true){
        if(density>.105&&energy>.035){
         const hue=clamp(.45*skyHue*above+.18*cloud+.48*horizonWarmth*warmth+.48*diffuse+.25*halo)
         const color=moon?corona[Math.round(32*clamp(energy*1.08))]:day>.52?glint:dawnColors[Math.floor(hue*64)]
-        const opacity=moon?Math.min(.59,energy*.56+.065):energy+.09
+        const opacity=moon?moonBrightness*Math.min(.59,energy*.56+.065):energy+.09
         write(pick('..::--=++**x#%@@',density*.79),color,opacity)
        }
       }
      }
      continue
     }
-    const halo=above*exp(-d2/spreadSquared)
+    const halo=(moon?(cell?above*moonBrightness:reflected):above)*exp(-d2/spreadSquared)
     if(cell){
      if(cell.ch===' ')continue
      const side=distX>0?-1:1
@@ -621,7 +654,11 @@ export function harbor(canvas,night=true){
        continue
       }
       const c=day>.55?'#ffebb6':v===0?'#84a7bd':ch===':'?glint:'#b3c8d6'
-      write(ch,c,.58+.31*light+.18*halo)
+      // The ferry catches the broad pool of light without flickering with
+      // each individual ripple. Keep the red mast lamp independent.
+      const lit=moon?reflected*exp(-((distX/dx)**2)/(1.6*width)):0
+      const boatInk=lit>.002?illuminate(c,[255,243,185],lit):c
+      write(ch,boatInk,.58+.31*light+.18*halo+.48*lit,Math.round(4*lit))
       continue
      }
     }
@@ -634,8 +671,7 @@ export function harbor(canvas,night=true){
     const foam=clamp(trail+reflection*.52)
     const wake=nightMix*wave(.015,.32,foam)
     const waveX=distX/dx+8*(q-.5)
-    const width=moon?43-a*4.7+Math.max(0,altitude)/dy*.55:44-a*9+Math.max(0,altitude)/dy*1.6
-    const path=exp(-(waveX*waveX)/width)*transmission*above
+    const path=exp(-(waveX*waveX)/width)*reflected
     const shade=1-.74*exp(-((x-sx)**2)/(400-a*16))
     const water=(.66*q+.34*rip)*fade*shade*(.51+.48*light)+.22*day*fade
     const col=Math.round(x+2.8*(rip-.5))
@@ -664,24 +700,38 @@ export function harbor(canvas,night=true){
     if(k<.19)continue
     const seaIndex=Math.round(clamp(light*.6+day*.3+q*.12)*32)
     const sea=day>.6&&q>.57?'#bbf1ff':waterColors[seaIndex]
-    let color=torch>.14&&path<.28&&(moon||trail<.2)?(torch>.4?'#ffda91':'#ffac56')
-     :lamps>.1?'#ffc573':path>.28||halo>.45||(!moon&&reflection>.5)?path>.76?sunColor:glint:q>.74&&a>-7&&horiz[x]>.36?glint:sea
-    if(!moon&&lantern>.12)color='#ff4545'
-    if(!moon&&trail>.24)color='#95b9d2'
+    let color=sea
+    if(moon){
+     // Ramp from local reflections to moonlight without switching colors
+     // across the whole river at a single visibility threshold.
+     if(torch>.14)color=torch>.4?'#ffda91':'#ffac56'
+     else if(lamps>.1)color='#ffc573'
+     const strength=Math.max(path,halo*.58)
+     if(strength>.03){
+      const gold=mix(hex(glint),hex(sunColor),wave(.45,.80,path))
+      color=illuminate(color,gold,wave(.03,.49,strength))
+     }
+    }else{
+     color=torch>.14&&path<.28&&trail<.2?(torch>.4?'#ffda91':'#ffac56')
+      :lamps>.1?'#ffc573':path>.28||halo>.45||reflection>.5?path>.76?sunColor:glint:q>.74&&a>-7&&horiz[x]>.36?glint:sea
+     if(lantern>.12)color='#ff4545'
+     if(trail>.24)color='#95b9d2'
+    }
     if(moon&&wake>0){
      // Broken water also catches light just to either side of a window reflection.
      const nearby=(waterLights[col-1]||0)+(waterLights[col+1]||0)
      const city=lamps+.15*nearby*exp(a*.12)*windowDusk
      const tint=wakeColor(.23+.19*foam,path*fade+.26*halo,city,torch,lantern)
-     color=rgb(wake===1?tint:mix(color===sea?waterInk[seaIndex]:hex(color),tint,wake))
+     color=rgb(wake===1?tint:mix(color===sea?waterInk[seaIndex]:inkRGB(color),tint,wake))
     }
     if(flash)color=illuminate(color,tintLight,Math.min(.96,flash*1.7/(1+.62*path+.4*lamps+.6*torch)))
     write(pick(' ..:--=~++#%@',k),color,k*1.17)
    }
   }
-  if(active.length)showFireworks(active,sunX,sunY)
   paintAtmosphere(t,waterY,day,elevation)
+  const sparks=active.length?collectSparks(active):null
   paintText()
+  if(sparks)showFireworks(sparks)
   // Preserve the surface glyph and its glow under translucent wings. The
   // silhouette warms near the rim and returns to cool silver away from it.
   for(const {i,bird,d2} of backlit){
@@ -698,7 +748,7 @@ export function harbor(canvas,night=true){
   for(let i=0;i<glyphs.length;i++){
    if(glyphs[i]===32||!levels[i])continue
    ctx.fillStyle=inks[i]
-   ctx.globalAlpha=levels[i]/31
+   ctx.globalAlpha=levels[i]
    if(glows[i]){
     ctx.shadowColor=inks[i]
     ctx.shadowBlur=glows[i]*dpr*dy*.18
