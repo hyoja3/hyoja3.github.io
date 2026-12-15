@@ -70,12 +70,12 @@ const seaGlint=tones([169,223,255],[255,177,99])
 const dawnColors=tones([110,154,214],[246,138,127])
  .concat(tones([246,138,127],[255,188,117]).slice(1))
 // Blend illuminated foam in linear light so overlapping reflections stay luminous.
-function wakeColor(foam,lunar,city,flame){
+function wakeColor(foam,lunar,city,flame,lantern){
  const moonWeight=1.8*lunar,cityWeight=3.2*city,fireWeight=2.4*flame
- const total=foam+moonWeight+cityWeight+fireWeight
- const channel=(cool,silver,amber,orange)=>Math.round(Math.sqrt(
-  (foam*cool*cool+moonWeight*silver*silver+cityWeight*amber*amber+fireWeight*orange*orange)/total))
- return [channel(149,255,255,255),channel(185,230,197,172),channel(210,114,115,78)]
+ const redWeight=7*lantern,total=foam+moonWeight+cityWeight+fireWeight+redWeight
+ const channel=(cool,silver,amber,orange,red)=>Math.round(Math.sqrt(
+  (foam*cool*cool+moonWeight*silver*silver+cityWeight*amber*amber+fireWeight*orange*orange+redWeight*red*red)/total))
+ return [channel(149,255,255,255,255),channel(185,230,197,172,34),channel(210,114,115,78,38)]
 }
 const vessel=[
  '     i     ',
@@ -84,23 +84,73 @@ const vessel=[
  ' \\=======/ '
 ]
 // Distinct maria and small crater rims stay fixed to the moving lunar disc.
-const moonInk=tones([183,134,46],[255,235,105])
+const moonInk=tones([140,87,29],[255,216,77],18)
+ .concat(tones([255,216,77],[255,248,172],14).slice(1))
 const corona=tones([92,126,180],[246,183,77],20)
  .concat(tones([246,183,77],[255,239,135],12).slice(1))
-const basins=[[-.43,-.26,.34],[-.59,.12,.23],[.15,-.37,.21],[.41,-.12,.22],[.58,.15,.14],[.7,-.32,.10],[-.20,.53,.10]]
+// Near-side maria in disc coordinates. The western plain joins Imbrium,
+// while the smaller eastern seas are separated by brighter highlands.
+const maria=[
+ [-.35,-.41,.34,.285,.54],[-.64,-.13,.24,.39,.41],[-.46,.06,.32,.15,.35],
+ [-.60,.29,.16,.13,.45],[-.30,.33,.18,.134,.50],[-.45,-.71,.25,.052,.29],
+ [.18,-.35,.212,.207,.52],[.39,-.088,.218,.178,.54],[.61,.125,.136,.174,.47],
+ [.71,-.29,.123,.112,.60],[.33,.239,.125,.12,.45],[.80,.38,.076,.114,.32]
+]
+const craters=[[-.18,.67,.069],[-.24,.05,.076],[-.52,-.14,.047],[-.18,-.67,.061],
+ [.13,.14,.041],[.57,.35,.044],[.66,-.52,.045],[.14,.72,.058],[-.38,.53,.045]]
 function lunarSurface(x,y){
- const stone=noise2(7*x+15,7*y+12,71)
- let tone=.78+.25*stone-.22*(x*x+y*y)
- for(const [cx,cy,r] of basins){
-  const d=Math.hypot(x-cx,y-cy)/r+.46*(stone-.5)
-  tone-=.52*wave(1.14,.6,d)
-  tone+=.14*wave(.19,0,Math.abs(d-1.04))
+ const r2=x*x+y*y
+ const rock=fbm(x*8+17,y*8+16,4,73)-.5
+ const dust=noise2(x*33+42,y*33+42,67)-.5
+ const u=x+.115*rock,v=y+.1*(noise2(9*x,9*y,7)-.5)
+ let dark=0
+ for(const [cx,cy,rx,ry,depth] of maria){
+  const d=((u-cx)/rx)**2+((v-cy)/ry)**2
+  dark=Math.max(dark,depth*wave(1.36,.57,d))
  }
- return clamp(tone+.13*noise2(21*x,21*y,11))
+ let tone=.83-.14*r2-dark+.46*rock+.19*dust
+ for(const [cx,cy,r] of craters){
+  const d=Math.hypot(x-cx,y-cy)/r
+  tone+=.36*wave(.56,0,Math.abs(d-1))-.31*wave(.89,.1,d)
+ }
+ // Tycho's bright ejecta rays taper across the southern highlands.
+ const tx=x+.18,ty=y-.67,dist=Math.hypot(tx,ty)
+ const angle=Math.atan2(ty,tx)
+ const ray=Math.pow(Math.abs(Math.sin(9*angle+1.6*Math.sin(5*angle))),14)
+ return clamp(tone+.34*ray*wave(.88,.06,dist)+.1*wave(.92,1,r2))
+}
+// A finer grid follows the moon, so small craters do not swim as the pointer moves.
+function lunarType(radius,dy,dpr){
+ const step=Math.max(3.2,dy*.53),width=step*.63
+ const rows=Math.ceil(radius/step),cols=Math.ceil(radius/width)
+ const marks=[]
+ for(let j=-rows;j<=rows;j++)for(let i=-cols;i<=cols;i++){
+  const x=i*width,y=j*step
+  if(x*x+y*y>radius*radius)continue
+  const v=lunarSurface(x/radius,y/radius)
+  marks.push([pick(':+ox*%#&@MW@',v),x,y,moonInk[Math.round(v*32)]])
+ }
+ const draw=(g,x,y)=>{
+  g.font='bold '+step*1.12+'px "Courier New",monospace'
+  g.textBaseline='middle';g.textAlign='center'
+  g.shadowBlur=step*.49*dpr
+  for(const [ch,u,v,color] of marks){
+   g.fillStyle=g.shadowColor=color
+   g.fillText(ch,x+u,y+v)
+  }
+ }
+ if(typeof OffscreenCanvas==='undefined')return draw
+ const half=Math.ceil((radius+step*2)*dpr)
+ const tile=new OffscreenCanvas(half*2,half*2)
+ const g=tile.getContext('2d')
+ g.setTransform(dpr,0,0,dpr,half,half)
+ draw(g,0,0)
+ const size=half/dpr
+ return (ctx,x,y)=>ctx.drawImage(tile,x-size,y-size,2*size,2*size)
 }
 export function harbor(canvas,night=true){
  const ctx=canvas.getContext('2d')
- let W,H,dx,dy,n,m,horizon,sx,mobile,cells,stars,skyGrain,clouds,nightClouds,skyline,seaStart,radius,windows,waterLights,glyphs,inks,levels,glows,dpr
+ let W,H,dx,dy,n,m,horizon,sx,mobile,cells,stars,skyGrain,clouds,drawMoon,skyline,seaStart,radius,windows,waterLights,glyphs,inks,levels,glows,dpr
  let torchX,crossing=null,nightMix=Number(night)
  let pointer=null,displayed=null,returning=null,changed=false
  function track(event){
@@ -197,7 +247,7 @@ export function harbor(canvas,night=true){
   levels=new Uint8Array(n*m)
   glows=new Uint8Array(n*m)
   cells=Array(n*m);stars=[];skyGrain=new Float32Array(n*horizon);clouds=new Float32Array(n*horizon);seaStart=new Int32Array(n).fill(horizon)
-  nightClouds=new Float32Array(n*horizon)
+  drawMoon=lunarType(radius,dy,dpr)
   let material
   const R=rng(3)
   const ink=(x,y,ch,color,opacity=1)=>{
@@ -212,10 +262,6 @@ export function harbor(canvas,night=true){
    skyGrain[index]=seed
    const vapor=cloudField(x,y)
    clouds[index]=wave(.41,.77,vapor)*wave(58,14,horizon-y)
-   // Wrap a continuous copy of the daylight texture for the moving night sky.
-   const edge=wave(.78*n,n,x)
-   const rolling=edge?lerp(vapor,cloudField(x-n,y),edge):vapor
-   nightClouds[index]=wave(.39,.75,rolling)
    if(seed>.996)stars.push({x:(x+.5)*dx,y:(y+.5)*dy,seed,col:x})
   }
   // Two layers of towers, with a tapered One World Trade Center.
@@ -319,7 +365,7 @@ export function harbor(canvas,night=true){
   [.35, [[69,126,195],[138,156,207],[227,154,152],[255,159,106],[255,214,147],[133,117,143],[39,94,134]]],
   [.48, [[50,151,229],[103,189,251],[148,213,255],[184,230,255],[216,244,255],[50,151,211],[30,107,161]]]
  ]
- function paintAtmosphere(t,waterY,day,height){
+ function paintAtmosphere(t,waterY,day,height,moon){
   const waterline=waterY/H
   let k=1
   while(k<skies.length-1&&height>skies[k][0])k++
@@ -344,6 +390,13 @@ export function harbor(canvas,night=true){
    ctx.globalAlpha=1
   }
 
+  // Clip the fine ASCII to the waterline and cover it with the skyline.
+  if(moon&&displayed[1]-radius<waterY){
+   ctx.save()
+   ctx.beginPath();ctx.rect(0,0,W,waterY);ctx.clip()
+   drawMoon(ctx,...displayed)
+   ctx.restore()
+  }
   ctx.fillStyle=rgb(mix([8,14,25],[14,43,65],day))
   for(const span of skyline)ctx.fillRect(...span)
  }
@@ -365,10 +418,10 @@ export function harbor(canvas,night=true){
   const windowDusk=lerp(.57*wave(.23,-.10,elevation),1,nightMix)
   const sunColor=moon?'#ffec81':warmth>.6?'#ffedaf':'#fff9d6'
   const glint=moon?'#ffd661':seaGlint[Math.round(warmth*32)]
-  const spread=moon?radius*1.85:Math.max(radius*3.6,W*.095)
+  const spread=Math.max(radius*3.6,W*.095)*(moon?.7:1)
   const diskSquared=radius*radius
   const spreadSquared=spread*spread
-  const lightReachSquared=(moon?4:6.25)*spreadSquared
+  const lightReachSquared=6.25*spreadSquared
   const sunCol=Math.min(n-1,Math.max(0,Math.floor(sunX/dx)))
   const transmission=.35+.65*wave(-radius,radius,seaStart[sunCol]*dy-sunY)
   const ship=Math.round(n-across(t,n*.019,.65,n,35))
@@ -417,10 +470,6 @@ export function harbor(canvas,night=true){
    const fade=wave(.96,.12,-a/(m-horizon))
    const torchRow=a<=-3?torchPower*wave(12,3,-a)*fade:0
    const wakeTorch=a<=-3?torchPower*wave(keel-horizon+6,3,-a)*fade:0
-   // Different heights drift at slightly different speeds. Interpolate between cells.
-   const wind=(t*(2.45+.54*Math.sin(y*.072))+1.45*Math.sin(.46*t+y*.23))%n
-   const shift=Math.floor(wind),fraction=wind-shift
-   const swell=.045*Math.sin(t*1.16+y*.71)
    for(let x=0;x<n;x++){
     const i=x+n*y,cell=cells[i]
     const distX=(x+.5)*dx-sunX
@@ -434,42 +483,22 @@ export function harbor(canvas,night=true){
      }else if(above>.01&&d2<lightReachSquared){
       const grain=skyGrain[i]
       if(d2<diskSquared){
-       if(moon){
-        const value=lunarSurface(distX/radius,distY/radius)
-        write(pick('x+%#&@M@',value),moonInk[Math.round(32*value)],1,value>.66?4:1)
-       }else write(pick('%%#@M',grain),sunColor,.98)
+       if(!moon)write(pick('%%#@M',grain),sunColor,.98)
       }else{
        // The light falls off through the same ASCII field as the sky.
        const halo=above*exp(-d2/spreadSquared)
        const diffuse=above*exp(-d2/(4*spreadSquared))
        const cloud=clouds[i]
        const falloff=wave(lightReachSquared,spreadSquared*.7,d2)
-       if(moon){
-        // Only moonlit cells reveal the moving cloud field, through their glyphs.
-        const col=(x-shift+n)%n
-        const haze=lerp(nightClouds[y*n+col],nightClouds[y*n+(col+n-1)%n],fraction)
-        const mist=haze*(1+swell)*wave(diskSquared,spreadSquared,d2)
-        const inner=above*exp(-(d2-diskSquared)/(1.85*diskSquared))
-        const shimmer=ripple+.011*Math.sin(x*.083+y*.41-t*.74)
-        const base=falloff*(.41*inner+.58*halo+diffuse*(.12+.16*mist))
-        const visible=base*shimmer
-        const grainOffset=.22*(grain-.5)+.085*mist
-        // Cloud texture fades out with the moonlight.
-        if(visible*.58+grainOffset>.055&&visible>.045){
-         const energy=base*(1+1.32*(shimmer-1))
-         const density=energy*.58+grainOffset
-         const color=corona[Math.round(32*clamp(energy*1.08))]
-         write(pick('...::--=++*x#%',density),color,Math.min(.9,energy*1.1))
-        }
-        continue
-       }
+       // Both lights reveal the same cloud banks with the same glyph ramp.
        const energy=falloff*(halo*(.48+.31*band)+diffuse*(.17+.72*cloud)
         +.35*above*exp(-d2/(diskSquared*2.6)))*ripple
        const density=energy+.25*(grain-.5)
        if(density>.105&&energy>.035){
         const hue=clamp(.45*skyHue*above+.18*cloud+.48*horizonWarmth*warmth+.48*diffuse+.25*halo)
-        const color=day>.52?glint:dawnColors[Math.floor(hue*64)]
-        write(pick('..::--=++**x#%@@',density*.79),color,energy+.09)
+        const color=moon?corona[Math.round(32*clamp(energy*1.08))]:day>.52?glint:dawnColors[Math.floor(hue*64)]
+        const opacity=moon?Math.min(.59,energy*.56+.065):energy+.09
+        write(pick('..::--=++**x#%@@',density*.79),color,opacity)
        }
       }
      }
@@ -522,7 +551,7 @@ export function harbor(canvas,night=true){
      const ch=vessel[v+3][u]
      if(ch&&ch!==' '){
       if(ch==='i'){
-       write('*','#ffe09a',1,Math.round(2+4*windowDusk))
+       write('*','#ff3338',1,Math.round(3+3*windowDusk))
        continue
       }
       const c=day>.55?'#ffebb6':v===0?'#84a7bd':ch===':'?glint:'#b3c8d6'
@@ -558,19 +587,19 @@ export function harbor(canvas,night=true){
     const sea=day>.6&&q>.57?'#bbf1ff':waterColors[seaIndex]
     let color=torch>.14&&path<.28&&(moon||trail<.2)?(torch>.4?'#ffda91':'#ffac56')
      :lamps>.1?'#ffc573':path>.28||halo>.45||(!moon&&reflection>.5)?path>.76?sunColor:glint:q>.74&&a>-7&&horiz[x]>.36?glint:sea
-    if(!moon&&lantern>.12)color='#ffdf95'
+    if(!moon&&lantern>.12)color='#ff4545'
     if(!moon&&trail>.24)color='#95b9d2'
     if(moon&&wake>0){
      // Broken water also catches light just to either side of a window reflection.
      const nearby=(waterLights[col-1]||0)+(waterLights[col+1]||0)
      const city=lamps+.15*nearby*exp(a*.12)*windowDusk
-     const tint=wakeColor(.23+.19*foam,path*fade+.26*halo,city+lantern,torch)
+     const tint=wakeColor(.23+.19*foam,path*fade+.26*halo,city,torch,lantern)
      color=rgb(wake===1?tint:mix(color===sea?waterInk[seaIndex]:hex(color),tint,wake))
     }
     write(pick(' ..:--=~++#%@',k),color,k*1.17)
    }
   }
-  paintAtmosphere(t,waterY,day,elevation)
+  paintAtmosphere(t,waterY,day,elevation,moon)
   paintText()
  }
  function paintText(){
