@@ -91,7 +91,7 @@ function lunarSurface(x,y){
 }
 export function harbor(canvas,night=true){
  const ctx=canvas.getContext('2d')
- let W,H,dx,dy,n,m,horizon,sx,mobile,cells,stars,skyGrain,clouds,skyline,seaStart,radius,windows,waterLights,glyphs,inks,levels,glows,dpr
+ let W,H,dx,dy,n,m,horizon,sx,mobile,cells,stars,skyGrain,clouds,nightClouds,skyline,seaStart,radius,windows,waterLights,glyphs,inks,levels,glows,dpr
  let torchX,crossing=null,nightMix=Number(night)
  let pointer=null,displayed=null,returning=null,changed=false
  function track(event){
@@ -123,7 +123,7 @@ export function harbor(canvas,night=true){
   const mouse=event.detail>0&&event.pointerType!=='touch'&&event.clientY>=box.top&&event.clientY<box.bottom
   pointer=mouse?[event.clientX-box.left,event.clientY-box.top]:null
   const start=displayed||preset(horizon*dy)
-  crossing=animate?{start,side:start[0]<W/2?-1:1,from:nightMix,at:performance.now()}:null
+  crossing=animate?{start,from:nightMix,at:performance.now()}:null
   night=next
   returning=null
   changed=true
@@ -133,7 +133,7 @@ export function harbor(canvas,night=true){
   const sink=waterY+radius
   const goal=pointer?[pointer[0],night?pointer[1]:Math.min(pointer[1],sink)]:[x,y]
   if(crossing&&!reduceMotion){
-   const {start,side,from,at}=crossing
+   const {start,from,at}=crossing
    const p=clamp((performance.now()-at)/1460)
    // Exchange the two discs only once both are behind the horizon.
    nightMix=lerp(from,Number(night),wave(.30,.54,p))
@@ -141,16 +141,12 @@ export function harbor(canvas,night=true){
     // Set along a quarter ellipse, starting sideways and steepening at the horizon.
     const angle=wave(0,.42,p)*Math.PI/2
     const drop=Math.max(0,sink-start[1])
-    const reach=Math.min(.29*W,.10*W+.42*drop)
-    const room=(side>0?W-start[0]:start[0])-radius
-    // Near the edge, bend inward to keep the whole disc on screen.
-    const drift=side*(room<.12*W?-reach:Math.min(room,reach))
-    return [start[0]+drift*Math.sin(angle),start[1]+drop*(1-Math.cos(angle))]
+    return [lerp(start[0],W,Math.sin(angle)),start[1]+drop*(1-Math.cos(angle))]
    }
    if(p<1){
     // A single quadratic arc from the opposite shore to the live pointer.
     const u=(p-.42)/.58,a=u*(1.68-.68*u)
-    const riseX=W*(.5-side*.36)
+    const riseX=W*.14
     const controlY=Math.min(goal[1],.11*waterY)-.34*Math.max(0,goal[1]-.24*waterY)
     return [lerp(riseX,goal[0],a),lerp(lerp(sink,controlY,a),lerp(controlY,goal[1],a),a)]
    }
@@ -192,6 +188,7 @@ export function harbor(canvas,night=true){
   levels=new Uint8Array(n*m)
   glows=new Uint8Array(n*m)
   cells=Array(n*m);stars=[];skyGrain=new Float32Array(n*horizon);clouds=new Float32Array(n*horizon);seaStart=new Int32Array(n).fill(horizon)
+  nightClouds=new Float32Array(n*horizon)
   let material
   const R=rng(3)
   const ink=(x,y,ch,color,opacity=1)=>{
@@ -205,7 +202,11 @@ export function harbor(canvas,night=true){
    skyGrain[index]=seed
    const noise=fbm(x*.022,y*.157+1.7,5,27)
    const wisp=fbm(x*.014+6,y*.36,4,8)
-   clouds[index]=wave(.41,.77,noise*.75+wisp*.25)*wave(58,14,horizon-y)
+   const vapor=noise*.75+wisp*.25
+   clouds[index]=wave(.41,.77,vapor)*wave(58,14,horizon-y)
+   // Keep the same wisps at all heights at night, with gaps for clear sky.
+   const haze=wave(.47,.79,vapor)
+   if(seed<.32+.64*haze)nightClouds[index]=haze
    if(seed>.996)stars.push({x:(x+.5)*dx,y:(y+.5)*dy,seed,col:x})
   }
   // Two layers of towers, with a tapered One World Trade Center.
@@ -412,6 +413,13 @@ export function harbor(canvas,night=true){
     index=i
     const d2=distX*distX+distY*distY
     if(y<horizon&&!cell){
+     // Draw faint blue cloud glyphs first so birds, the disc and its halo take priority.
+     const haze=nightClouds[i]
+     if(nightMix>0&&haze>.12){
+      const lit=above*wave(lightReachSquared,diskSquared,d2)
+      const density=.81*haze+.19*skyGrain[i]
+      write(pick('....::---=',density),'#83a4ce',nightMix*haze*(.17+.095*lit))
+     }
      const bird=birds.get(i)
      if(bird){
       const color=day>.48||d2<diskSquared?'#173651':'#d5e7f5'
