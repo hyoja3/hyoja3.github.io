@@ -12,7 +12,7 @@ a:hover,button:hover{color:var(--accent)}
 .wrap{width:min(84%,1450px);margin-inline:auto}
 header{position:fixed;top:0;width:100%;z-index:3}
 header.solid,header.open{background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(14px);box-shadow:0 1px var(--rule)}
-.bar,.tools,nav,.social,.footbar,.scroll,.controls,.caption,footer{display:flex;align-items:center}
+.bar,.tools,nav,.social,.footbar,.scroll,.controls,footer{display:flex;align-items:center}
 .bar,.footbar,footer{justify-content:space-between}
 .bar{height:clamp(80px,10svh,104px);position:relative}
 .logo img{display:block;width:43px}
@@ -82,11 +82,6 @@ details>div{margin-top:20px}
 .work a{display:inline-block;margin-top:12px}
 @media(min-width:1001px){#projects>div:first-child{position:sticky;top:130px;align-self:start}}
 footer{border-top:1px solid var(--rule);padding:36px 0;gap:20px;flex-wrap:wrap}
-dialog{padding:0;border:0;background:#060a12;color:white;max-width:none;max-height:none;width:100%;height:100%}
-body:has(dialog[open]){overflow:hidden}
-.gallery{height:100%;position:relative}
-#expanded{display:block;width:100%;height:100%;cursor:none;touch-action:none}
-.caption{position:absolute;bottom:2%;left:4%;right:4%;justify-content:flex-end;gap:10px;color:#dce4ef}
 @media(max-width:1000px){.wrap{width:88%}.info{grid-template-columns:1fr;gap:45px}.intro{top:39%}}
 @media(max-width:700px){
 .bar{height:68px}.logo img{width:35px}.tools{display:flex;margin-right:-10px}#menu{display:grid}
@@ -133,3 +128,34 @@ body.paused .filters button::after,body.paused summary::before{transition:none}
 @media screen and (prefers-reduced-motion:no-preference){
  body:not(.paused) .await-entry:not(:focus-within){opacity:0;pointer-events:none}
 }
+
+/* The masked wheel brings the opposite mode into view after half a turn. */
+#theme{margin-left:clamp(18px,2.5vw,40px);border-radius:50%;color:#ffca83}
+.dial{display:block;position:relative;overflow:hidden;border-radius:50%;width:38px;height:38px;background:#121f32cc;box-shadow:inset 0 0 0 1px #b3daf03b}
+.wheel{position:absolute;inset:0 0 auto;height:200%;transform-origin:50% 50%;transition:transform .85s cubic-bezier(.5,0,.16,1)}
+.wheel svg{width:22px;height:22px;position:absolute;left:8px}
+.solar{top:8px}
+.lunar{bottom:8px;transform:rotate(180deg)}
+#theme:hover .dial{box-shadow:inset 0 0 0 1px currentColor}
+@media(max-width:700px){#theme{margin-left:auto;margin-right:9px}.open nav{z-index:1}}
+:root[data-theme="light"]{
+ color-scheme:light;--bg:#e9f6ff;--text:#0a2945;--soft:#214767;
+ --muted:#416482;--accent:#075d99;--rule:#b6d9ef
+}
+[data-theme="light"] .wheel{transform:rotate(180deg)}
+[data-theme="light"] .dial{background:#e7f6ffde;color:#143b60;box-shadow:inset 0 0 0 1px #30638a45}
+[data-theme="light"] .logo img{filter:brightness(0) saturate(100%) invert(16%) sepia(35%) saturate(1408%) hue-rotate(165deg)}
+[data-theme="light"] .intro,[data-theme="light"] header:not(.solid) nav{
+ --text:#082744;--soft:#0d334f;--accent:#053969;
+ text-shadow:0 1px 6px #f0faffb0
+}
+[data-theme="light"] .social a{background:#f3faffed;border-color:#6199bd85;text-shadow:none}
+[data-theme="light"] .social a:hover,[data-theme="light"] .social a:focus-visible{background:#fff;border-color:var(--accent)}
+[data-theme="light"] .social a:hover .glyph{color:#0082b3}
+[data-theme="light"] .footbar{color:#fff;text-shadow:0 1px 4px #153c5b}
+[data-theme="light"] .footbar button:hover{color:#ffe7bc}
+[data-theme="light"] .profile img{box-shadow:0 0 0 1px #b6d9ef}
+body,header,.dial,.logo img,.intro,.intro p,.hello,.intro p a,nav,.social a,.glyph,.info,.info p,small,footer{
+ transition:color .55s,background-color .55s,border-color .55s,filter .55s,text-shadow .55s
+}
+@media(prefers-reduced-motion:reduce){.wheel{transition:none}}

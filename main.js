@@ -1,11 +1,11 @@
-import {harbor} from './harbor.js?v=25'
+import {harbor} from './harbor.js?v=26'
 const $=s=>document.querySelector(s)
-const header=$('header'),menu=$('#menu'),dialog=$('dialog')
+const header=$('header'),menu=$('#menu'),themeButton=$('#theme')
 const sections=[...document.querySelectorAll('main>section')]
 const links=[...document.querySelectorAll('nav a')]
-const scene=harbor($('#harbor'))
-const art=$('#expanded')
-const expanded=harbor(art)
+const root=document.documentElement
+let dark=root.dataset.theme==='dark'
+const scene=harbor($('#harbor'),dark)
 const motion=matchMedia('(prefers-reduced-motion: reduce)')
 let elapsed=0,last=0,prev=0,paused=motion.matches
 function icon(el,id,label){
@@ -41,18 +41,17 @@ function sketch(c,k,t){
   let X=x*cos(t)-z*sin(t),Z=z*cos(t)+x*sin(t),Y=y*cos(.55)+Z*sin(.55)
   let depth=Z*cos(.55)-y*sin(.55)
   g.globalAlpha=Math.min(1,.57+depth*.44)
-  g.fillStyle=k===1?('#7ed7d2'):('#ffb383')
+  g.fillStyle=dark?(k===1?'#7ed7d2':'#ffb383'):(k===1?'#00777e':'#12649d')
   g.fillText(depth>.38?'#':depth>0?'+':'.',180+X*141,184+Y*141)
  }
 }
 function render(force=false){
- if(dialog.open)return expanded.frame(elapsed,motion.matches)
  if(force||scrollY<$('#home').offsetHeight)scene.frame(elapsed,motion.matches)
  miniatures.forEach((c,k)=>{let r=c.getBoundingClientRect();if(force||r.bottom>0&&r.top<innerHeight)sketch(c,k,elapsed*.00028+.55)})
 }
 function draw(t){
  if(!paused)elapsed+=Math.min(t-last,90)
- const moved=dialog.open?expanded.changed:scene.changed&&scrollY<$('#home').offsetHeight
+ const moved=scene.changed&&scrollY<$('#home').offsetHeight
  if(moved||(!paused&&t-prev>38)){
   render();prev=t
  }
@@ -63,21 +62,32 @@ function setMotion(){
  document.body.classList.toggle('paused',paused)
  if(paused){
   scene.release()
-  expanded.release()
   finishTransitions()
  }
  updateReveals(true)
- for(let b of [$('#motion'),$('#galleryMotion')])icon(b,paused?'play':'pause',paused?'Play animation':'Pause animation')
+ icon($('#motion'),paused?'play':'pause',paused?'Play animation':'Pause animation')
 }
-$('#motion').onclick=$('#galleryMotion').onclick=()=>{paused=!paused;setMotion();render(true)}
-$('#view').onclick=()=>{dialog.showModal();expanded.build();expanded.frame(elapsed,motion.matches)}
-$('#exit').onclick=()=>dialog.close()
-dialog.onclose=()=>render(true)
+$('#motion').onclick=()=>{paused=!paused;setMotion();render(true)}
+function syncTheme(){
+ root.dataset.theme=dark?'dark':'light'
+ const label=dark?'Switch to light mode':'Switch to dark mode'
+ themeButton.title=label
+ themeButton.setAttribute('aria-label',label)
+ $('meta[name="theme-color"]').content=dark?'#080f19':'#e9f6ff'
+}
+themeButton.addEventListener('click',event=>{
+ dark=!dark
+ const visible=scrollY<$('#home').offsetHeight
+ scene.setNight(dark,event,visible&&!motion.matches)
+ syncTheme()
+ try{localStorage.setItem('jp-theme',root.dataset.theme)}catch{}
+ render(true)
+})
+syncTheme()
 function refresh(){
  scene.build();render(true);scrollState()
 }
 
-new ResizeObserver(()=>{if(dialog.open){expanded.build();expanded.frame(elapsed,motion.matches)}}).observe(art)
 new ResizeObserver(refresh).observe($('#home'))
 
 // Let content enter in reading order. Scrolling stops never leave text half shown.

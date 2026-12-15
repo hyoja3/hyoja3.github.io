@@ -74,16 +74,29 @@ const vessel=[
  ' _|:.:.:|_ ',
  ' \\=======/ '
 ]
-export function harbor(canvas){
+// Distinct maria and small crater rims stay fixed to the moving lunar disc.
+const moonInk=tones([120,161,210],[251,253,255])
+const corona=tones([54,101,165],[213,239,255])
+const basins=[[-.43,-.26,.34],[-.59,.12,.23],[.15,-.37,.21],[.41,-.12,.22],[.58,.15,.14],[.7,-.32,.10],[-.20,.53,.10]]
+function lunarSurface(x,y){
+ const stone=noise2(7*x+15,7*y+12,71)
+ let tone=.78+.25*stone-.22*(x*x+y*y)
+ for(const [cx,cy,r] of basins){
+  const d=Math.hypot(x-cx,y-cy)/r+.46*(stone-.5)
+  tone-=.52*wave(1.14,.6,d)
+  tone+=.14*wave(.19,0,Math.abs(d-1.04))
+ }
+ return clamp(tone+.13*noise2(21*x,21*y,11))
+}
+export function harbor(canvas,night=true){
  const ctx=canvas.getContext('2d')
- const home=canvas.closest('section')
- const gallery=!home
  let W,H,dx,dy,n,m,horizon,sx,mobile,cells,stars,skyGrain,clouds,skyline,seaStart,radius,windows,waterLights,glyphs,inks,levels,glows,dpr
- let torchX,platformReference
+ let torchX,orbit=null,nightMix=Number(night)
  let pointer=null,displayed=null,returning=null,changed=false
  function track(event){
-  if(gallery?!canvas.closest('dialog').open:document.querySelector('dialog[open]'))return
-  if(event.target?.closest?.('#motion, #galleryMotion'))return release()
+  if(event.target?.closest?.('#motion'))return release()
+  if(event.target?.closest?.('header')&&!orbit)return
+  if(event.pointerType==='touch'&&event.target?.closest?.('header'))return
   const box=canvas.getBoundingClientRect()
   if(event.clientY<box.top||event.clientY>=box.bottom||
      event.clientX<box.left||event.clientX>=box.right)return release()
@@ -95,13 +108,56 @@ export function harbor(canvas){
   // Start once per gesture, even during a long stream of scroll events.
   if(!pointer)return
   pointer=null
-  if(displayed)returning={from:displayed,start:performance.now()}
+  if(displayed&&!orbit)returning={from:displayed,start:performance.now()}
   changed=true
  }
- function sunPosition(waterY,reduceMotion){
+ function preset(waterY){
+  if(night)return [W*(mobile?.69:.795),waterY-dy*12]
+  return [W*(mobile?.78:.79),H*(mobile?.435:.24)]
+ }
+ function setNight(next,event,animate){
+  // A mouse can move during the orbit. Taps and keyboard toggles use the preset.
+  const box=canvas.getBoundingClientRect()
+  const mouse=event.detail>0&&event.pointerType!=='touch'&&event.clientY>=box.top&&event.clientY<box.bottom
+  pointer=mouse?[event.clientX-box.left,event.clientY-box.top]:null
+  const start=displayed||preset(horizon*dy)
+  orbit=animate?{start,side:start[0]<W/2?-1:1,from:nightMix,at:performance.now()}:null
+  night=next
+  returning=null
+  changed=true
+ }
+ function position(waterY,reduceMotion){
+  const [x,y]=preset(waterY)
+  const goal=pointer||[x,y]
+  if(orbit&&!reduceMotion){
+   const {start,side,from,at}=orbit
+   const p=clamp((performance.now()-at)/2800)
+   nightMix=lerp(from,Number(night),wave(.15,.35,p))
+   const sink=waterY+radius*1.6
+   // Set on the current side, then rise on the far shore while occluded.
+   if(p<.27){
+    const a=wave(0,.27,p)
+    return [lerp(start[0],W*(.5+side*.33),a),lerp(start[1],Math.max(start[1],sink),a)]
+   }
+   const left=W*(.5-side*.36),center=waterY*.52
+   if(p<.39){
+    const a=(p-.27)/.12
+    return [left,lerp(sink,center,a*a*(2-a))]
+   }
+   // One continuous revolution, followed by a curved approach to the live pointer.
+   if(p<.84){
+    const a=(p-.39)/.45
+    const angle=Math.PI*2*(a+.52*a*a*(1-a))
+    return [W*(.5-side*.36*Math.cos(angle)),center-waterY*.36*Math.sin(angle)]
+   }
+   if(p<1){
+    const a=(p-.84)/.16,b=smooth(a)
+    return [lerp(left,goal[0],b),lerp(center,goal[1],b)-waterY*.38*a*(1-a)**2]
+   }
+  }
+  orbit=null
+  nightMix=Number(night)
   if(pointer)return pointer
-  const x=W*(mobile?.69:.795),y=waterY-dy*12
-  // Pointer feedback runs on wall time even when the harbor clock is frozen.
   if(returning&&!reduceMotion){
    const progress=(performance.now()-returning.start)/450
    if(progress<1){
@@ -197,26 +253,6 @@ export function harbor(canvas){
     ink(sx+i,horizon+j,j===2?'=':pick(':.+*#@%',r),j===-height&&r>.53?'#94b6c7':'#6387a3',j===2?.67:r*.74+.16)
    }
   }
-  // Measure coverage by the stepped foundation directly below the resting sun.
-  // On very wide screens, keep the calibration disk over the right-hand steps.
-  const center=Math.min(W*(mobile?.69:.795),(sx+47)*dx-radius)
-  const slices=512
-  const profile=Array.from({length:slices},(_,i)=>{
-   const u=(i+.5)*2/slices-1
-   const col=Math.floor((center+radius*u)/dx)
-   let row=horizon
-   while(row>0&&cells[(row-1)*n+col]?.material==='land')row--
-   return [(horizon-row)*dy,radius*Math.sqrt(1-u*u)]
-  })
-  let low=0,high=12*dy
-  for(let step=0;step<18;step++){
-   const alt=(low+high)/2
-   let area=0
-   for(const [top,half] of profile)area+=clamp(top-alt+half,0,2*half)
-   if(area*2/(slices*Math.PI*radius)>.20)low=alt
-   else high=alt
-  }
-  platformReference=(low+high)/2
   // Engraved copper highlights, with a separate flame and crown.
   material="copper"
   let flameColumns=0,flameCount=0
@@ -259,45 +295,33 @@ export function harbor(canvas){
     }
    }
   }
-  pointer=displayed=returning=null
+  pointer=displayed=returning=orbit=null
   changed=true
  }
  // Layer the colors by solar height, with the deepest reds near the horizon.
  // The five sky samples run from the zenith down to the waterline.
+ const midnight=[[3,7,19],[5,13,31],[9,21,47],[16,34,65],[29,49,78],[14,31,56],[8,15,25]]
  const skies=[
-  [0,    [[2,4,10],[3,6,13],[4,7,15],[6,9,19],[7,11,22],[14,26,46],[8,15,25]]],
-  [.042, [[5,9,20],[9,13,28],[18,19,39],[44,29,52],[102,45,54],[25,29,49],[8,15,25]]],
-  [.083, [[34,24,55],[88,36,67],[158,50,65],[211,70,56],[236,128,69],[70,47,65],[12,18,34]]],
-  [.125, [[84,39,76],[146,51,78],[203,74,70],[232,116,67],[246,174,99],[92,63,79],[14,26,45]]],
-  [.21,  [[65,75,138],[140,99,147],[218,123,124],[242,160,102],[249,206,143],[89,93,126],[14,32,55]]],
-  [.33,  [[43,125,201],[90,157,217],[161,189,224],[246,203,177],[255,230,177],[61,121,164],[12,37,62]]],
-  [.49,  [[36,143,223],[61,160,229],[86,176,234],[139,204,242],[173,222,247],[36,122,173],[12,37,62]]]
+  [-.14,[[121,108,174],[196,117,152],[238,122,118],[249,124,84],[255,168,105],[154,92,113],[44,78,105]]],
+  [0,   [[161,110,166],[221,101,119],[250,84,72],[255,69,37],[255,105,42],[171,78,89],[49,79,109]]],
+  [.11, [[112,154,214],[192,163,198],[253,159,129],[255,137,72],[255,208,121],[147,115,127],[49,103,139]]],
+  [.24, [[69,158,225],[124,193,242],[175,220,253],[248,208,178],[255,228,179],[71,148,190],[35,104,153]]],
+  [.40, [[50,151,229],[103,189,251],[148,213,255],[184,230,255],[216,244,255],[50,151,211],[30,107,161]]]
  ]
- function paintAtmosphere(t,waterY,day,altitude){
+ function paintAtmosphere(t,waterY,day,height){
   const waterline=waterY/H
-  // Match the reference sky without moving the sun or changing the ASCII scene.
-  const rest=12*dy
-  const reference=platformReference
-  const presetTone=reference<=rest?.125*reference/rest:.125+.365*(reference-rest)/(.49*H-rest)
-  const nominal=.125+.365*(altitude-rest)/(.49*H-rest)
-  const height=altitude<=rest
-   ? presetTone*altitude/rest
-   : nominal-(.125-presetTone)*wave(.33,.125,nominal)
-  const skyAltitude=altitude<=0?altitude:height<=.125?rest*height/.125:rest+(.49*H-rest)*(height-.125)/.365
-  const skyDusk=1-wave(-.075,.113,skyAltitude/H)
   let k=1
   while(k<skies.length-1&&height>skies[k][0])k++
   const [low,a]=skies[k-1],[high,b]=skies[k]
-  const phase=clamp((height-low)/(high-low))
-  const blend=lerp(phase,smooth(phase),.45)
+  const blend=wave(low,high,height)
   const stops=[0,.25*waterline,.5*waterline,.8*waterline,waterline,Math.min(1,waterline+.01),1]
   const atmosphere=ctx.createLinearGradient(0,0,0,H)
-  for(let i=0;i<stops.length;i++)atmosphere.addColorStop(stops[i],rgb(mix(a[i],b[i],blend)))
+  for(let i=0;i<stops.length;i++)atmosphere.addColorStop(stops[i],rgb(mix(mix(a[i],b[i],blend),midnight[i],nightMix)))
   ctx.globalAlpha=1
   ctx.fillStyle=atmosphere
   ctx.fillRect(0,0,W,H)
 
-  const starlight=wave(.100,0,height)*(.36+.64*skyDusk)
+  const starlight=nightMix
   if(starlight>.01){
    ctx.fillStyle='#c2d8ff'
    for(const star of stars){
@@ -315,19 +339,20 @@ export function harbor(canvas){
  function frame(time,reduceMotion=false){
   changed=false
   const t=time/1000,waterY=horizon*dy
-  displayed=sunPosition(waterY,reduceMotion)
+  displayed=position(waterY,reduceMotion)
   const [sunX,sunY]=displayed
   const altitude=waterY-sunY
   const elevation=altitude/H
-  const day=wave(.105,.49,elevation)
-  const light=wave(-.16,.32,elevation)
-  const above=wave(-.1,.02,elevation)
-  const warmth=wave(.38,.095,Math.abs(elevation))*wave(-.15,-.01,elevation)
-  const dusk=1-wave(-.075,.113,elevation)
-  const windowDusk=1-wave(-.055,.19,elevation)
-  const sunColor=warmth>.6?'#ffe2a1':'#ffefc6'
-  const glint=seaGlint[Math.round(warmth*32)]
-  const spread=Math.max(radius*3.6,W*.095)
+  const moon=nightMix>=.5
+  const day=(1-nightMix)*wave(.04,.32,elevation)
+  const light=lerp(.54+.46*wave(.01,.33,elevation),.115,nightMix)
+  const above=wave(-radius*1.22,radius*.22,altitude)
+  const warmth=(1-nightMix)*wave(.30,.015,elevation)
+  const dusk=nightMix
+  const windowDusk=lerp(.39*wave(.1,-.08,elevation),1,nightMix)
+  const sunColor=moon?'#f1f7ff':warmth>.6?'#ffedaf':'#fff9d6'
+  const glint=moon?'#b0dbff':seaGlint[Math.round(warmth*32)]
+  const spread=moon?Math.max(radius*2.12,W*.062):Math.max(radius*3.6,W*.095)
   const diskSquared=radius*radius
   const spreadSquared=spread*spread
   const lightReachSquared=6.25*spreadSquared
@@ -341,7 +366,7 @@ export function harbor(canvas){
   if(windowDusk>0){
    for(const {col,lamp} of windows){
     const strength=lamp.power*wave(lamp.on,lamp.on+.23,windowDusk)
-    waterLights[col]+=.28*strength
+    waterLights[col]+=(.28+.07*nightMix)*strength
    }
   }
   // Resolve the harbor characters before compositing them over the animated sky.
@@ -368,7 +393,7 @@ export function harbor(canvas){
   }
   // The reflected flame follows the flicker at the base of the torch.
   const flicker=row=>.91+.09*Math.sin(7*t+row)
-  const torchPower=flicker(horizon-statue.length)*(.64+.22*windowDusk-.61*day)
+  const torchPower=flicker(horizon-statue.length)*(.64+.37*windowDusk-.61*day)
   // Each location resolves to one glyph. Foreground geometry eclipses the sun.
   for(let y=0;y<m;y++){
    const py=(y+.5)*dy,a=horizon-y,distY=py-sunY
@@ -390,19 +415,22 @@ export function harbor(canvas){
      }else if(above>.01&&d2<lightReachSquared){
       const grain=skyGrain[i]
       if(d2<diskSquared){
-       write(pick('%%#@M',grain),sunColor,.98)
+       if(moon){
+        const value=lunarSurface(distX/radius,distY/radius)
+        write(pick('x+%#&@M@',value),moonInk[Math.round(32*value)],.91+.09*value,value>.84?1:0)
+       }else write(pick('%%#@M',grain),sunColor,.98)
       }else{
-       // The first pointer-controlled sun used the same glyphs for clouds and sunlight.
+       // The light falls off through the same ASCII field as the sky.
        const halo=above*exp(-d2/spreadSquared)
        const diffuse=above*exp(-d2/(4*spreadSquared))
        const cloud=clouds[i]
        const falloff=wave(lightReachSquared,spreadSquared*.7,d2)
-       const energy=falloff*(halo*(.48+.31*band)+diffuse*(.17+.72*cloud)
+       const energy=moon?falloff*(.54*halo+.14*diffuse*cloud+.12*diffuse)*ripple:falloff*(halo*(.48+.31*band)+diffuse*(.17+.72*cloud)
         +.35*above*exp(-d2/(diskSquared*2.6)))*ripple
        const density=energy+.25*(grain-.5)
        if(density>.105&&energy>.035){
         const hue=clamp(.45*skyHue*above+.18*cloud+.48*horizonWarmth*warmth+.48*diffuse+.25*halo)
-        const color=day>.52?glint:dawnColors[Math.floor(hue*64)]
+        const color=moon?corona[Math.round(clamp(energy)*32)]:day>.52?glint:dawnColors[Math.floor(hue*64)]
         write(pick('..::--=++**x#%@@',density*.79),color,energy+.09)
        }
       }
@@ -419,7 +447,7 @@ export function harbor(canvas){
      let value=cell.opacity*(.56+.33*light+.17*halo)+rim
      let color=cell.color,ch=cell.ch
      if(cell.material==='fire'){
-      write(ch,color,flicker(y),3)
+      write(ch,moon&&y%2?'#ffe9a8':color,clamp(flicker(y)+.09*nightMix),3+Math.round(3*nightMix))
       continue
      }
      if(cell.beacon&&dusk>.4){
@@ -430,7 +458,7 @@ export function harbor(canvas){
       const lamp=cell.lamp
       const amount=wave(lamp.on,lamp.on+.23,windowDusk)
       if(amount>.04){
-       write(cell.ch,lamp.tint,amount*lamp.power,Math.round(amount*4))
+       write(cell.ch,lamp.tint,amount*lamp.power*(1+.14*nightMix),Math.round(amount*(4+nightMix)))
        continue
       }
      }
@@ -445,7 +473,8 @@ export function harbor(canvas){
       ch=pick(':;oxX#M',value)
      }
      const sunlight=clamp(local*.46+halo*warmth*.54)
-     if(edge&&sunlight>.13)color=bronze[Math.round(sunlight*32)]
+     if(moon&&edge&&halo>.11){color=glint;value=clamp(value+.24*halo)}
+     else if(edge&&sunlight>.13)color=bronze[Math.round(sunlight*32)]
      else if(edge&&halo>.4)color='#c7edff'
      write(ch,color,value)
      continue
@@ -464,7 +493,8 @@ export function harbor(canvas){
     const trail=u>7&&u<43?wave(43,7,u)*exp(-((v-.06*(u-7))**2)/1.4):0
     const reflection=v>0&&v<5&&u>0&&u<11?wave(5,0,v):0
     const waveX=distX/dx+8*(q-.5)
-    const path=exp(-(waveX*waveX)/(44-a*9+Math.max(0,altitude)/dy*1.6))*transmission*above
+    const width=moon?32-a*4+Math.max(0,altitude)/dy*.55:44-a*9+Math.max(0,altitude)/dy*1.6
+    const path=exp(-(waveX*waveX)/width)*transmission*above
     const shade=1-.74*exp(-((x-sx)**2)/(400-a*16))
     const water=(.66*q+.34*rip)*fade*shade*(.51+.48*light)+.22*day*fade
     const col=Math.round(x+2.8*(rip-.5))
@@ -475,7 +505,7 @@ export function harbor(canvas){
      const offset=x-torchX+4*(q-.5)+1.6*(rip-.5)
      torch=torchRow*exp(-offset*offset/(3.6-a*.32))*(.38+.72*rip)*(1-clamp(path+trail))
     }
-    const k=water+torch+lamps*.6+(.43+.57*rip)*(path*.58*fade+halo*.35+reflection*.28+trail*.52)
+    const k=water+torch+lamps*.6+(.43+.57*rip)*(path*(.58+.38*nightMix)*fade+halo*.35+reflection*.28+trail*.52)
     if(k<.19)continue
     const sea=day>.6&&q>.57?'#bbf1ff':waterColors[Math.round(clamp(light*.6+day*.3+q*.12)*32)]
     const color=torch>.14&&path<.28&&trail<.2?(torch>.4?'#ffda91':'#ffac56')
@@ -483,7 +513,7 @@ export function harbor(canvas){
     write(pick(' ..:--=~++#%@',k),color,k*1.17)
    }
   }
-  paintAtmosphere(t,waterY,day,altitude)
+  paintAtmosphere(t,waterY,day,elevation)
   paintText()
  }
  function paintText(){
@@ -500,5 +530,5 @@ export function harbor(canvas){
   }
   ctx.globalAlpha=1
  }
- return {build,frame,release,get changed(){return changed||!!returning}}
+ return {build,frame,release,setNight,get changed(){return changed||!!returning||!!orbit}}
 }

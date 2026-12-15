@@ -1,12 +1,17 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#080f19">
+<script>
+try {
+ if(localStorage.getItem('jp-theme')==='light')document.documentElement.dataset.theme='light'
+} catch {}
+</script>
 <meta name="description" content="Jaehyoung Park, a Computer Science undergraduate at Stony Brook University studying 3D and 4D vision, computer graphics, and generative AI.">
 <title>Jaehyoung Park | Computer Science</title>
-<link rel="stylesheet" href="./style.css?v=22">
+<link rel="stylesheet" href="./style.css?v=26">
 <link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" type="image/png" sizes="192x192" href="./jp-icon-192.png">
 <link rel="icon" type="image/svg+xml" sizes="any" href="./favicon.svg">
@@ -25,23 +30,27 @@
 <meta name="twitter:description" content="Jaehyoung Park, a Computer Science undergraduate at Stony Brook University studying 3D and 4D vision, computer graphics, and generative AI.">
 <meta name="twitter:image" content="https://hyoja3.github.io/jp-preview.png">
 <meta name="twitter:image:alt" content="Peach JP pixel logo on a dark navy background">
-<script type="module" src="./main.js?v=25"></script>
+<script type="module" src="./main.js?v=26"></script>
 </head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="3.4" d="M8 5v14M16 5v14"/></symbol>
 <symbol id="play" viewBox="0 0 24 24"><path d="M6 4v16l13-8z" fill="currentColor"/></symbol>
-<symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
-<symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
 </svg>
 <header><div class="wrap bar">
 <a href="#home" class="logo" aria-label="Jaehyoung Park home"><img src="./jp.svg" alt=""></a>
 <nav id="nav" aria-label="Main"><a href="#home" aria-current="location">Home</a><a href="#about">About</a><a href="#research">Research</a><a href="#projects">Projects</a></nav>
+<button id="theme" type="button" aria-label="Switch to light mode">
+ <span class="dial" aria-hidden="true"><span class="wheel">
+  <svg class="solar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.2 4.2l2.1 2.1m11.4 11.4 2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>
+  <svg class="lunar" viewBox="0 0 24 24"><path d="M20.7 14.3A9.3 9.3 0 0 1 9.6 3.2a9.1 9.1 0 1 0 11.1 11.1Z" fill="currentColor" stroke-width="1.1"/><path d="M17 2v6m-3-3h6" stroke-width="1.55"/></svg>
+ </span></span>
+</button>
 <div class="tools"><button id="menu" aria-controls="nav" aria-expanded="false" aria-label="Menu"><svg><path d="M2 8h20M2 16h20"/></svg></button></div>
 </div></header>
 <main>
 <section id="home" aria-labelledby="name">
-<canvas id="harbor" role="img" aria-label="Liberty Harbor in ASCII. Move the pointer or touch the scene to position the sun behind the Statue of Liberty and Manhattan."></canvas>
+<canvas id="harbor" role="img" aria-label="Liberty Harbor in ASCII. Move the pointer to position the sun or moon over the harbor."></canvas>
 <div class="wrap intro">
 <div class="hello"><span>&gt;</span> Hello, I'm<span class="cursor">_</span></div>
 <h1 id="name">Jaehyoung Park</h1>
@@ -84,7 +93,7 @@
 </div>
 <div class="wrap footbar">
 <a class="scroll" href="#about"><svg viewBox="0 0 20 28"><rect x="2" y="1" width="16" height="26" rx="8"/><path d="M10 7v5"/></svg>Scroll to explore</a>
-<div class="controls"><button id="motion" aria-label="Pause animation"><svg><use href="#pause"/></svg></button><button id="view" title="View artwork" aria-label="View artwork"><svg><use href="#expand"/></svg></button></div>
+<div class="controls"><button id="motion" aria-label="Pause animation"><svg><use href="#pause"/></svg></button></div>
 </div>
 </section>
 <section class="wrap info" id="about">
@@ -170,5 +179,4 @@
 </section>
 </main>
 <footer class="wrap"><span>© 2026 Jaehyoung Park</span><a href="#home">Back to top</a></footer>
-<dialog aria-label="Harbor Liberty Dawn"><div class="gallery"><canvas id="expanded" aria-label="Interactive ASCII harbor. Move the pointer to position the sun."></canvas><div class="caption"><button id="galleryMotion" aria-label="Pause animation"><svg><use href="#pause"/></svg></button><button id="exit" aria-label="Close artwork"><svg><use href="#close"/></svg></button></div></div></dialog>
 </body></html>
