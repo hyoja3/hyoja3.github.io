@@ -1,10 +1,12 @@
-import {harbor} from './harbor.js?v=34'
+import {harbor} from './harbor.js?v=35'
 const $=s=>document.querySelector(s)
 const header=$('header'),menu=$('#menu'),themeButton=$('#theme')
 const sections=[...document.querySelectorAll('main>section')]
 const links=[...document.querySelectorAll('nav a')]
 const root=document.documentElement
 let dark=root.dataset.theme==='dark'
+let wheelAngle=dark?0:180
+const wheel=themeButton.querySelector('.wheel')
 const scene=harbor($('#harbor'),dark)
 const motion=matchMedia('(prefers-reduced-motion: reduce)')
 let elapsed=0,last=0,prev=0,paused=motion.matches
@@ -77,6 +79,9 @@ function syncTheme(){
 }
 themeButton.addEventListener('click',event=>{
  dark=!dark
+ // Keep turning clockwise on both switches, including rapid repeat clicks.
+ wheelAngle+=180
+ wheel.style.transform='rotate('+wheelAngle+'deg)'
  const visible=scrollY<$('#home').offsetHeight
  scene.setNight(dark,event,visible&&!motion.matches)
  syncTheme()

@@ -365,10 +365,10 @@ export function harbor(canvas,night=true){
   const windowDusk=lerp(.57*wave(.23,-.10,elevation),1,nightMix)
   const sunColor=moon?'#ffec81':warmth>.6?'#ffedaf':'#fff9d6'
   const glint=moon?'#ffd661':seaGlint[Math.round(warmth*32)]
-  const spread=moon?Math.max(radius*3.16,W*.085):Math.max(radius*3.6,W*.095)
+  const spread=moon?radius*1.85:Math.max(radius*3.6,W*.095)
   const diskSquared=radius*radius
   const spreadSquared=spread*spread
-  const lightReachSquared=6.25*spreadSquared
+  const lightReachSquared=(moon?4:6.25)*spreadSquared
   const sunCol=Math.min(n-1,Math.max(0,Math.floor(sunX/dx)))
   const transmission=.35+.65*wave(-radius,radius,seaStart[sunCol]*dy-sunY)
   const ship=Math.round(n-across(t,n*.019,.65,n,35))
@@ -427,15 +427,6 @@ export function harbor(canvas,night=true){
     index=i
     const d2=distX*distX+distY*distY
     if(y<horizon&&!cell){
-     if(nightMix>0){
-      const col=(x-shift+n)%n
-      const haze=lerp(nightClouds[y*n+col],nightClouds[y*n+(col+n-1)%n],fraction)
-      if(haze>.09){
-       const lit=above*wave(lightReachSquared,diskSquared,d2)
-       const density=haze*(.88+swell)+.17*(skyGrain[i]-.5)
-       if(density>.12)write(pick('...::---==++*',density),'#8eafd4',nightMix*haze*(.25+.13*lit))
-      }
-     }
      const bird=birds.get(i)
      if(bird){
       const color=day>.48||d2<diskSquared?'#173651':'#d5e7f5'
@@ -454,13 +445,16 @@ export function harbor(canvas,night=true){
        const cloud=clouds[i]
        const falloff=wave(lightReachSquared,spreadSquared*.7,d2)
        if(moon){
-        // Vary the halo gently along each row while the lunar surface stays fixed.
+        // Only moonlit cells reveal the moving cloud field, through their glyphs.
+        const col=(x-shift+n)%n
+        const haze=lerp(nightClouds[y*n+col],nightClouds[y*n+(col+n-1)%n],fraction)
+        const mist=haze*(1+swell)*wave(diskSquared,spreadSquared,d2)
         const inner=above*exp(-(d2-diskSquared)/(1.85*diskSquared))
         const shimmer=ripple+.011*Math.sin(x*.083+y*.41-t*.74)
-        const base=falloff*(.36*inner+.57*halo+.17*diffuse)*(.97+.06*cloud)
+        const base=falloff*(.41*inner+.58*halo+diffuse*(.12+.16*mist))
         const visible=base*shimmer
-        const grainOffset=.26*(grain-.5)
-        // Keep the original footprint. Only intensify the variation in visible cells.
+        const grainOffset=.22*(grain-.5)+.085*mist
+        // Cloud texture fades out with the moonlight.
         if(visible*.58+grainOffset>.055&&visible>.045){
          const energy=base*(1+1.32*(shimmer-1))
          const density=energy*.58+grainOffset
@@ -527,6 +521,10 @@ export function harbor(canvas,night=true){
     if(v>=-3&&v<=0&&u>=0&&u<11){
      const ch=vessel[v+3][u]
      if(ch&&ch!==' '){
+      if(ch==='i'){
+       write('*','#ffe09a',1,Math.round(2+4*windowDusk))
+       continue
+      }
       const c=day>.55?'#ffebb6':v===0?'#84a7bd':ch===':'?glint:'#b3c8d6'
       write(ch,c,.58+.31*light+.18*halo)
       continue
@@ -536,6 +534,8 @@ export function harbor(canvas,night=true){
     const q=noise2(x*.15+t*.43,y*4,7),rip=noise2(x*.35-t*.52,y*5,19)
     const trail=u>7&&u<43?wave(43,7,u)*exp(-((v-.06*(u-7))**2)/1.4):0
     const reflection=v>0&&v<5&&u>0&&u<11?wave(5,0,v):0
+    // A short, rippled reflection follows the single mast lamp.
+    const lantern=reflection>0?windowDusk*reflection*(.4+.33*rip)*exp(-((u-5+1.6*(q-.5))**2)/1.7):0
     const foam=clamp(trail+reflection*.52)
     const wake=nightMix*wave(.015,.32,foam)
     const waveX=distX/dx+8*(q-.5)
@@ -552,18 +552,19 @@ export function harbor(canvas,night=true){
      const strength=lerp(torchRow*(1-clamp(path+trail)),Math.max(torchRow,wakeTorch),wake)
      torch=strength*exp(-offset*offset/(3.6-a*.32))*(.38+.72*rip)
     }
-    const k=water+torch+lamps*.6+(.43+.57*rip)*(path*(.58+.64*nightMix)*fade+halo*.35+reflection*.28+trail*.52)
+    const k=water+torch+lantern+lamps*.6+(.43+.57*rip)*(path*(.58+.64*nightMix)*fade+halo*.35+reflection*.28+trail*.52)
     if(k<.19)continue
     const seaIndex=Math.round(clamp(light*.6+day*.3+q*.12)*32)
     const sea=day>.6&&q>.57?'#bbf1ff':waterColors[seaIndex]
     let color=torch>.14&&path<.28&&(moon||trail<.2)?(torch>.4?'#ffda91':'#ffac56')
      :lamps>.1?'#ffc573':path>.28||halo>.45||(!moon&&reflection>.5)?path>.76?sunColor:glint:q>.74&&a>-7&&horiz[x]>.36?glint:sea
+    if(!moon&&lantern>.12)color='#ffdf95'
     if(!moon&&trail>.24)color='#95b9d2'
     if(moon&&wake>0){
      // Broken water also catches light just to either side of a window reflection.
      const nearby=(waterLights[col-1]||0)+(waterLights[col+1]||0)
      const city=lamps+.15*nearby*exp(a*.12)*windowDusk
-     const tint=wakeColor(.23+.19*foam,path*fade+.26*halo,city,torch)
+     const tint=wakeColor(.23+.19*foam,path*fade+.26*halo,city+lantern,torch)
      color=rgb(wake===1?tint:mix(color===sea?waterInk[seaIndex]:hex(color),tint,wake))
     }
     write(pick(' ..:--=~++#%@',k),color,k*1.17)

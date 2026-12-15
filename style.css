@@ -132,18 +132,22 @@ body.paused .filters button::after,body.paused summary::before{transition:none}
 /* The masked wheel brings the opposite mode into view after half a turn. */
 #theme{margin-left:clamp(18px,2.5vw,40px);border-radius:50%;color:#ffca83}
 .dial{display:block;position:relative;overflow:hidden;border-radius:50%;width:38px;height:38px;background:#121f32cc;box-shadow:inset 0 0 0 1px #b3daf03b}
-.wheel{position:absolute;inset:0 0 auto;height:200%;transform-origin:50% 50%;transition:transform .85s cubic-bezier(.5,0,.16,1)}
+.wheel{position:absolute;inset:0 0 auto;height:200%;transform-origin:50% 50%;transition:transform 1.46s cubic-bezier(.4,0,.39,1)}
 .wheel svg{width:22px;height:22px;position:absolute;left:8px}
 .solar{top:8px}
-.lunar{bottom:8px;transform:rotate(180deg)}
-#theme:hover .dial{box-shadow:inset 0 0 0 1px currentColor}
+.lunar{bottom:8px;transform:rotate(180deg);color:#fff}
+.dial::after{
+ content:"";position:absolute;inset:0;border:1px solid currentColor;border-radius:inherit;
+ opacity:0;transform:scale(.82);transition:transform .34s ease-out,opacity .28s ease-out
+}
+#theme:is(:hover,:focus-visible) .dial::after{opacity:.86;transform:scale(1)}
 @media(max-width:700px){#theme{margin-left:auto;margin-right:9px}.open nav{z-index:1}}
 :root[data-theme="light"]{
  color-scheme:light;--bg:#e9f6ff;--text:#0a2945;--soft:#214767;
  --muted:#416482;--accent:#075d99;--rule:#b6d9ef
 }
 [data-theme="light"] .wheel{transform:rotate(180deg)}
-[data-theme="light"] .dial{background:#e7f6ffde;color:#143b60;box-shadow:inset 0 0 0 1px #30638a45}
+[data-theme="light"] .dial{background:#308bdb;color:#fff;box-shadow:inset 0 0 0 1px #eefaff54}
 [data-theme="light"] .logo img{filter:brightness(0) saturate(100%) invert(16%) sepia(35%) saturate(1408%) hue-rotate(165deg)}
 [data-theme="light"] .intro,[data-theme="light"] header:not(.solid) nav{
  --text:#082744;--soft:#0d334f;--accent:#053969;
@@ -158,7 +162,7 @@ body.paused .filters button::after,body.paused summary::before{transition:none}
 body,header,.dial,.logo img,.intro,.intro p,.hello,.intro p a,nav,.social a,.glyph,.info,.info p,small,footer{
  transition:color .55s,background-color .55s,border-color .55s,filter .55s,text-shadow .55s
 }
-@media(prefers-reduced-motion:reduce){.wheel{transition:none}}
+@media(prefers-reduced-motion:reduce){.wheel,.dial,.dial::after{transition:none}}
 
 /* Keep the overlaid title and navigation readable against the deep red sky. */
 [data-theme="light"].afterglow .intro,
