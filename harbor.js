@@ -75,8 +75,9 @@ const vessel=[
  ' \\=======/ '
 ]
 // Distinct maria and small crater rims stay fixed to the moving lunar disc.
-const moonInk=tones([161,146,115],[255,246,190])
-const corona=tones([76,119,175],[255,235,163])
+const moonInk=tones([183,134,46],[255,235,105])
+const corona=tones([92,126,180],[246,183,77],20)
+ .concat(tones([246,183,77],[255,239,135],12).slice(1))
 const basins=[[-.43,-.26,.34],[-.59,.12,.23],[.15,-.37,.21],[.41,-.12,.22],[.58,.15,.14],[.7,-.32,.10],[-.20,.53,.10]]
 function lunarSurface(x,y){
  const stone=noise2(7*x+15,7*y+12,71)
@@ -111,9 +112,10 @@ export function harbor(canvas,night=true){
   if(displayed&&!crossing)returning={from:displayed,start:performance.now()}
   changed=true
  }
+ const noonY=()=>H*(mobile?.435:.24)
  function preset(waterY){
   if(night)return [W*(mobile?.69:.795),waterY-dy*12]
-  return [W*(mobile?.78:.79),H*(mobile?.435:.24)]
+  return [W*(mobile?.78:.79),noonY()]
  }
  function setNight(next,event,animate){
   // A mouse can move during the crossing. Taps and keyboard toggles use the preset.
@@ -294,12 +296,12 @@ export function harbor(canvas,night=true){
  // The five sky samples run from the zenith down to the waterline.
  const midnight=[[3,7,19],[5,13,31],[9,21,47],[16,34,65],[29,49,78],[14,31,56],[8,15,25]]
  const skies=[
-  [-.10,[[68,27,55],[105,31,56],[156,39,48],[209,51,35],[248,86,36],[112,49,63],[27,40,63]]],
-  [0,   [[82,43,79],[134,48,73],[192,58,59],[239,72,36],[255,134,53],[136,60,68],[35,49,74]]],
-  [.10, [[87,67,120],[159,79,109],[222,91,79],[253,120,59],[255,184,86],[151,85,87],[43,62,87]]],
-  [.21, [[80,114,180],[150,132,179],[225,146,133],[253,161,97],[255,213,137],[151,113,125],[45,86,119]]],
-  [.34, [[62,150,219],[116,182,234],[166,207,244],[243,201,169],[255,229,175],[78,143,182],[35,104,153]]],
-  [.46, [[50,151,229],[103,189,251],[148,213,255],[184,230,255],[216,244,255],[50,151,211],[30,107,161]]]
+  [-.10,[[68,15,42],[115,18,40],[171,23,33],[210,35,21],[246,62,23],[115,33,48],[34,33,55]]],
+  [0,   [[87,24,61],[147,30,51],[197,35,37],[239,47,26],[255,98,37],[139,48,54],[40,40,64]]],
+  [.11, [[100,48,96],[163,48,81],[222,50,48],[253,77,34],[255,153,60],[157,66,74],[47,53,79]]],
+  [.23, [[100,80,142],[176,81,121],[235,82,76],[255,110,53],[255,182,89],[154,88,96],[51,67,101]]],
+  [.35, [[69,126,195],[138,156,207],[227,154,152],[255,159,106],[255,214,147],[133,117,143],[39,94,134]]],
+  [.48, [[50,151,229],[103,189,251],[148,213,255],[184,230,255],[216,244,255],[50,151,211],[30,107,161]]]
  ]
  function paintAtmosphere(t,waterY,day,height){
   const waterline=waterY/H
@@ -336,18 +338,18 @@ export function harbor(canvas,night=true){
   const [sunX,sunY]=displayed
   const altitude=waterY-sunY
   // Normalize the sky above the water and the last half-disc below it separately.
-  const elevation=altitude>=0?altitude/waterY:Math.max(-.1,.1*altitude/radius)
-  document.documentElement.classList?.toggle('afterglow',nightMix>.45||elevation<.16)
+  const elevation=altitude>=0 ? .50*altitude/(waterY-noonY()) : Math.max(-.1,.1*altitude/radius)
+  document.documentElement.classList?.toggle('afterglow',nightMix>.45||elevation<.26)
   const moon=nightMix>=.5
-  const day=(1-nightMix)*wave(.045,.42,elevation)
-  const light=lerp(.27+.73*wave(-.08,.43,elevation),.115,nightMix)
+  const day=(1-nightMix)*wave(.10,.46,elevation)
+  const light=lerp(.27+.73*wave(-.05,.47,elevation),.115,nightMix)
   const above=wave(-radius,radius*.22,altitude)
-  const warmth=(1-nightMix)*wave(.41,.045,elevation)
+  const warmth=(1-nightMix)*wave(.47,.13,elevation)
   const dusk=nightMix
-  const windowDusk=lerp(.57*wave(.17,-.10,elevation),1,nightMix)
-  const sunColor=moon?'#fff4ba':warmth>.6?'#ffedaf':'#fff9d6'
-  const glint=moon?'#ffdf93':seaGlint[Math.round(warmth*32)]
-  const spread=moon?Math.max(radius*2.38,W*.068):Math.max(radius*3.6,W*.095)
+  const windowDusk=lerp(.57*wave(.23,-.10,elevation),1,nightMix)
+  const sunColor=moon?'#ffec81':warmth>.6?'#ffedaf':'#fff9d6'
+  const glint=moon?'#ffd661':seaGlint[Math.round(warmth*32)]
+  const spread=moon?Math.max(radius*3.16,W*.085):Math.max(radius*3.6,W*.095)
   const diskSquared=radius*radius
   const spreadSquared=spread*spread
   const lightReachSquared=6.25*spreadSquared
@@ -412,7 +414,7 @@ export function harbor(canvas,night=true){
       if(d2<diskSquared){
        if(moon){
         const value=lunarSurface(distX/radius,distY/radius)
-        write(pick('x+%#&@M@',value),moonInk[Math.round(32*value)],1,value>.66?3:1)
+        write(pick('x+%#&@M@',value),moonInk[Math.round(32*value)],1,value>.66?4:1)
        }else write(pick('%%#@M',grain),sunColor,.98)
       }else{
        // The light falls off through the same ASCII field as the sky.
@@ -420,12 +422,26 @@ export function harbor(canvas,night=true){
        const diffuse=above*exp(-d2/(4*spreadSquared))
        const cloud=clouds[i]
        const falloff=wave(lightReachSquared,spreadSquared*.7,d2)
-       const energy=moon?falloff*(.65*halo+.19*diffuse*cloud+.14*diffuse)*ripple:falloff*(halo*(.48+.31*band)+diffuse*(.17+.72*cloud)
+       if(moon){
+        // Drift two bands of light through the glyph field. The face stays still.
+        const u=distX/radius,v=distY/radius
+        const veil=noise2(.53*u-.47*t,2.1*v+.36*t,27)
+        const crest=.5+.5*Math.sin(6*v+1.3*u+4.2*veil-2.4*t)
+        const shimmer=.46*veil+.36*crest+.18*cloud
+        const energy=falloff*(halo*(.61+.35*shimmer)+diffuse*(.09+.39*shimmer))*ripple
+        const density=energy*(.44+.33*shimmer)+.19*(grain-.5)
+        if(density>.08&&energy>.035){
+         const color=corona[Math.round(32*clamp(energy+.08*shimmer))]
+         write(pick('...::--==++**x#%',density),color,Math.min(.92,energy+.13))
+        }
+        continue
+       }
+       const energy=falloff*(halo*(.48+.31*band)+diffuse*(.17+.72*cloud)
         +.35*above*exp(-d2/(diskSquared*2.6)))*ripple
        const density=energy+.25*(grain-.5)
        if(density>.105&&energy>.035){
         const hue=clamp(.45*skyHue*above+.18*cloud+.48*horizonWarmth*warmth+.48*diffuse+.25*halo)
-        const color=moon?corona[Math.round(clamp(energy)*32)]:day>.52?glint:dawnColors[Math.floor(hue*64)]
+        const color=day>.52?glint:dawnColors[Math.floor(hue*64)]
         write(pick('..::--=++**x#%@@',density*.79),color,energy+.09)
        }
       }
@@ -500,7 +516,7 @@ export function harbor(canvas,night=true){
      const offset=x-torchX+4*(q-.5)+1.6*(rip-.5)
      torch=torchRow*exp(-offset*offset/(3.6-a*.32))*(.38+.72*rip)*(1-clamp(path+trail))
     }
-    const k=water+torch+lamps*.6+(.43+.57*rip)*(path*(.58+.56*nightMix)*fade+halo*.35+reflection*.28+trail*.52)
+    const k=water+torch+lamps*.6+(.43+.57*rip)*(path*(.58+.64*nightMix)*fade+halo*.35+reflection*.28+trail*.52)
     if(k<.19)continue
     const sea=day>.6&&q>.57?'#bbf1ff':waterColors[Math.round(clamp(light*.6+day*.3+q*.12)*32)]
     const color=torch>.14&&path<.28&&trail<.2?(torch>.4?'#ffda91':'#ffac56')
