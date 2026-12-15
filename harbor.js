@@ -109,7 +109,9 @@ const moonInk={
  '+':['M','#fff1a5',3]
 }
 // One shared clock keeps the six launches evenly spaced across the crossing.
-const cadence=3.6,ascent=1.16,crossingTime=cadence*5/.75
+// Traverse 1.9% of the grid per second, independent of the burst animation.
+const crossingTime=1/.019,ascent=1.16
+const cadence=crossingTime*.75/5
 const mastAt=seconds=>.875-seconds/crossingTime
 const fireworks=[
  {desktop:[.849,.304],phone:[.798,.495],scale:.95,colors:['#ffa331','#ffce55','#fff3bc']},
@@ -389,7 +391,8 @@ export function harbor(canvas,night=true){
    // Keep the ascent and initial bloom unchanged. Slow only the drifting
    // embers and their reflected light after the first third of a second.
    const seconds=age-ascent
-   const t=seconds<=.33?seconds:.33+(seconds-.33)*.78
+   const t=seconds<=.33?seconds:.33+(seconds-.33)*.50
+   if(t>=1.85)continue
    const power=wave(-.025,.07,t)*wave(1.62,.14,t)*(.78+.22*exp(-6*Math.max(0,t)))
    active.push({...burst,t,x,y,startX,startY,size,power})
   }
