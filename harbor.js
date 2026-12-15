@@ -423,16 +423,14 @@ export function harbor(canvas,night=true){
        const cloud=clouds[i]
        const falloff=wave(lightReachSquared,spreadSquared*.7,d2)
        if(moon){
-        // Drift two bands of light through the glyph field. The face stays still.
-        const u=distX/radius,v=distY/radius
-        const veil=noise2(.53*u-.47*t,2.1*v+.36*t,27)
-        const crest=.5+.5*Math.sin(6*v+1.3*u+4.2*veil-2.4*t)
-        const shimmer=.46*veil+.36*crest+.18*cloud
-        const energy=falloff*(halo*(.61+.35*shimmer)+diffuse*(.09+.39*shimmer))*ripple
-        const density=energy*(.44+.33*shimmer)+.19*(grain-.5)
-        if(density>.08&&energy>.035){
-         const color=corona[Math.round(32*clamp(energy+.08*shimmer))]
-         write(pick('...::--==++**x#%',density),color,Math.min(.92,energy+.13))
+        // Moonlight follows the disc through a fixed field of fine sky grain.
+        // A tight inner glow fades into a broad, softer outer halo.
+        const inner=above*exp(-(d2-diskSquared)/(1.85*diskSquared))
+        const energy=falloff*(.36*inner+.57*halo+.17*diffuse)*(.97+.06*cloud)
+        const density=energy*.58+.26*(grain-.5)
+        if(density>.055&&energy>.045){
+         const color=corona[Math.round(32*clamp(energy*1.08))]
+         write(pick('...:::::++*x#%',density),color,Math.min(.9,energy*1.1))
         }
         continue
        }
