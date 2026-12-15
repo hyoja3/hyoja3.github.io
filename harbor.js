@@ -1,6 +1,6 @@
 // Responsive ASCII adaptation of ASCII Magic's liberty-harbor-dawn (MIT, art/LICENSE.txt).
 import {fbm,noise2,rng,clamp,lerp,smooth} from './art/lib/kit.js'
-import {across,hex} from './art/lib/scene.js'
+import {hex} from './art/lib/scene.js'
 const statue=String.raw`      )
      ((
     (%%)
@@ -108,15 +108,16 @@ const moonInk={
  '#':['%','#d4a84f',2],
  '+':['M','#fff1a5',3]
 }
-// The ferry's mast crosses six launch marks per passage. All times are
-// derived from the boat's continuous position, including after a pause.
+// One shared clock keeps the six launches evenly spaced across the crossing.
+const cadence=3.6,ascent=1.16,crossingTime=cadence*5/.75
+const mastAt=seconds=>.875-seconds/crossingTime
 const fireworks=[
- {right:true, delay:0,   desktop:[.849,.304],phone:[.798,.495],scale:.95,colors:['#ffa331','#ffce55','#fff3bc']},
- {delay:0,    desktop:[.548,.307],phone:[.204,.562],scale:.88,colors:['#ff3646','#ff5960','#ffd2ac']},
- {delay:1.12, desktop:[.407,.205],phone:[.263,.465],scale:.84,colors:['#43aefb','#78d6ff','#d5fbff']},
- {delay:2.24, desktop:[.510,.235],phone:[.176,.497],scale:1,colors:['#32d884','#66f29c','#dcffbc']},
- {delay:3.36, desktop:[.375,.178],phone:[.257,.561],scale:.78,colors:['#af64fc','#d391ff','#f9dcff']},
- {delay:4.48, desktop:[.543,.231],phone:[.185,.481],scale:1.07,colors:['#cfddf3','#f7faff','#ffffff']}
+ {desktop:[.849,.304],phone:[.798,.495],scale:.95,colors:['#ffa331','#ffce55','#fff3bc']},
+ {desktop:[.767,.236],phone:[.665,.474],scale:.88,colors:['#ff3646','#ff5960','#ffd2ac']},
+ {desktop:[.545,.302],phone:[.677,.555],scale:.84,colors:['#43aefb','#78d6ff','#d5fbff']},
+ {desktop:[.423,.194],phone:[.257,.478],scale:1,colors:['#32d884','#66f29c','#dcffbc']},
+ {desktop:[.309,.178],phone:[.218,.556],scale:.78,colors:['#af64fc','#d391ff','#f9dcff']},
+ {desktop:[.206,.163],phone:[.176,.476],scale:1.07,colors:['#cfddf3','#f7faff','#ffffff']}
 ].map((burst,i)=>{
  const random=rng(174+i)
  const count=burst.scale>=1?52:42
@@ -125,7 +126,7 @@ const fireworks=[
   const reach=(j%3===0?.62:1)*(.78+random()*.3)
   return {vx:reach*Math.cos(angle),vy:reach*Math.sin(angle),life:1.23+random()*.62,seed:random()}
  })
- return {...burst,rays,light:hex(burst.colors[1])}
+ return {...burst,at:i*cadence,rays,light:hex(burst.colors[1])}
 })
 function illuminate(ink,tint,strength){
  const base=ink[0]==='#'?hex(ink):ink.slice(4,-1).split(',').map(Number)
@@ -375,17 +376,20 @@ export function harbor(canvas,night=true){
   ctx.fillStyle=rgb(mix([8,14,25],[14,43,65],day))
   for(const span of skyline)ctx.fillRect(...span)
  }
- function ferryShow(mast,speed,firstX,keel){
+ function ferryShow(elapsed,keel){
   const active=[]
   for(const burst of fireworks){
-   const origin=(burst.right?firstX:sx-Math.max(16,n*.077))-burst.delay*speed
-   const age=(origin-mast)/speed
-   if(age<0||age>3.15)continue
+   const age=elapsed-burst.at
+   if(age<0||age>=cadence)continue
+   const origin=mastAt(burst.at)*n
    const [cx,cy]=mobile?burst.phone:burst.desktop
    const x=cx*W,y=cy*H
    const startX=(Math.round(origin)+.5)*dx,startY=(keel-3.5)*dy
    const size=burst.scale*Math.min(W*(mobile?.17:.097),H*.151,dy*14)
-   const t=age-1.16
+   // Keep the ascent and initial bloom unchanged. Slow only the drifting
+   // embers and their reflected light after the first third of a second.
+   const seconds=age-ascent
+   const t=seconds<=.33?seconds:.33+(seconds-.33)*.78
    const power=wave(-.025,.07,t)*wave(1.62,.14,t)*(.78+.22*exp(-6*Math.max(0,t)))
    active.push({...burst,t,x,y,startX,startY,size,power})
   }
@@ -405,7 +409,7 @@ export function harbor(canvas,night=true){
     // The first mark is directly above the ferry light. Sample the rising
     // curve backwards in single-cell steps so it starts without a gap.
     for(let k=14;k>=0;k--){
-     const u=(1+t/1.16)-k*dy/((startY-y)*1.4)
+     const u=(1+t/ascent)-k*dy/((startY-y)*1.4)
      if(u<0||u>1)continue
      const px=lerp(startX,x,u*u*u)
      const py=lerp(startY,y,u*(1.38-.38*u))
@@ -455,13 +459,13 @@ export function harbor(canvas,night=true){
   const lightReachSquared=6.25*spreadSquared
   const sunCol=Math.min(n-1,Math.max(0,Math.floor(sunX/dx)))
   const transmission=.35+.65*wave(-radius,radius,seaStart[sunCol]*dy-sunY)
-  const speed=n*.019
-  const firstX=n*(mobile?.815:.861)
-  const phase=(n+35+5-firstX-speed*1.6)/(n+70)
-  const bow=n-across(t,speed,phase,n,35)
-  const ship=Math.round(bow)
+  // The mast travels from just outside the right edge to just past the left.
+  // Start the first visible crossing 1.6 seconds before the first launch.
+  const leadIn=crossingTime*.1875
+  const passage=(t+leadIn-1.6)%(crossingTime*1.125)-leadIn
+  const ship=Math.round(mastAt(passage)*n)-5
   const keel=horizon+Math.max(7,Math.round((m-horizon)*.38))
-  const active=reduceMotion||nightMix<1?[]:ferryShow(bow+5,speed,firstX,keel)
+  const active=reduceMotion||nightMix<1?[]:ferryShow(passage,keel)
   const flashes=active.filter(f=>f.power>.001)
   glyphs.fill(32)
   glows.fill(0)

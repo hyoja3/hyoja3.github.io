@@ -1,4 +1,4 @@
-import {harbor} from './harbor.js?v=40'
+import {harbor} from './harbor.js?v=41'
 const $=s=>document.querySelector(s)
 const header=$('header'),menu=$('#menu'),themeButton=$('#theme')
 const sections=[...document.querySelectorAll('main>section')]
