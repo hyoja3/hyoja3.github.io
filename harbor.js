@@ -108,16 +108,18 @@ const moonInk={
  '#':['%','#d4a84f',2],
  '+':['M','#fff1a5',3]
 }
-// The ferry's mast crosses four launch marks per passage. All times are
+// The ferry's mast crosses six launch marks per passage. All times are
 // derived from the boat's continuous position, including after a pause.
 const fireworks=[
  {right:true, delay:0,   desktop:[.849,.304],phone:[.798,.495],scale:.95,colors:['#ffa331','#ffce55','#fff3bc']},
  {delay:0,    desktop:[.548,.307],phone:[.204,.562],scale:.88,colors:['#ff3646','#ff5960','#ffd2ac']},
  {delay:1.12, desktop:[.407,.205],phone:[.263,.465],scale:.84,colors:['#43aefb','#78d6ff','#d5fbff']},
- {delay:2.24, desktop:[.510,.235],phone:[.176,.497],scale:1,colors:['#32d884','#66f29c','#dcffbc']}
+ {delay:2.24, desktop:[.510,.235],phone:[.176,.497],scale:1,colors:['#32d884','#66f29c','#dcffbc']},
+ {delay:3.36, desktop:[.375,.178],phone:[.257,.561],scale:.78,colors:['#af64fc','#d391ff','#f9dcff']},
+ {delay:4.48, desktop:[.543,.231],phone:[.185,.481],scale:1.07,colors:['#cfddf3','#f7faff','#ffffff']}
 ].map((burst,i)=>{
  const random=rng(174+i)
- const count=i===3?52:42
+ const count=burst.scale>=1?52:42
  const rays=Array.from({length:count},(_,j)=>{
   const angle=(j+random()*.55)*2*Math.PI/count
   const reach=(j%3===0?.62:1)*(.78+random()*.3)
