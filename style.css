@@ -159,3 +159,19 @@ body,header,.dial,.logo img,.intro,.intro p,.hello,.intro p a,nav,.social a,.gly
  transition:color .55s,background-color .55s,border-color .55s,filter .55s,text-shadow .55s
 }
 @media(prefers-reduced-motion:reduce){.wheel{transition:none}}
+
+/* Keep the overlaid title and navigation readable against the deep red sky. */
+[data-theme="light"].afterglow .intro,
+[data-theme="light"].afterglow header:not(.solid,.open) {
+ color:#fff8ed;--text:#fff8ed;--soft:#fff5e9;--accent:#ffedbf;
+ text-shadow:0 1px 4px #431429,0 0 8px #43142980
+}
+[data-theme="light"].afterglow header:not(.solid,.open) nav{
+ color:#fff8ed;--accent:#ffedbf;text-shadow:0 1px 4px #431429
+}
+[data-theme="light"].afterglow header:not(.solid,.open) .logo img{filter:none}
+[data-theme="light"] header:not(.solid,.open) .logo img{transition:none}
+[data-theme="light"] :is(.intro,.hello,.intro p,.intro p a,header,nav,nav a){
+ transition-duration:.18s
+}
+[data-theme="light"].afterglow .social{--text:#082744;--accent:#053969}

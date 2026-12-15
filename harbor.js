@@ -75,8 +75,8 @@ const vessel=[
  ' \\=======/ '
 ]
 // Distinct maria and small crater rims stay fixed to the moving lunar disc.
-const moonInk=tones([120,161,210],[251,253,255])
-const corona=tones([54,101,165],[213,239,255])
+const moonInk=tones([161,146,115],[255,246,190])
+const corona=tones([76,119,175],[255,235,163])
 const basins=[[-.43,-.26,.34],[-.59,.12,.23],[.15,-.37,.21],[.41,-.12,.22],[.58,.15,.14],[.7,-.32,.10],[-.20,.53,.10]]
 function lunarSurface(x,y){
  const stone=noise2(7*x+15,7*y+12,71)
@@ -91,11 +91,11 @@ function lunarSurface(x,y){
 export function harbor(canvas,night=true){
  const ctx=canvas.getContext('2d')
  let W,H,dx,dy,n,m,horizon,sx,mobile,cells,stars,skyGrain,clouds,skyline,seaStart,radius,windows,waterLights,glyphs,inks,levels,glows,dpr
- let torchX,orbit=null,nightMix=Number(night)
+ let torchX,crossing=null,nightMix=Number(night)
  let pointer=null,displayed=null,returning=null,changed=false
  function track(event){
   if(event.target?.closest?.('#motion'))return release()
-  if(event.target?.closest?.('header')&&!orbit)return
+  if(event.target?.closest?.('header')&&!crossing)return
   if(event.pointerType==='touch'&&event.target?.closest?.('header'))return
   const box=canvas.getBoundingClientRect()
   if(event.clientY<box.top||event.clientY>=box.bottom||
@@ -108,7 +108,7 @@ export function harbor(canvas,night=true){
   // Start once per gesture, even during a long stream of scroll events.
   if(!pointer)return
   pointer=null
-  if(displayed&&!orbit)returning={from:displayed,start:performance.now()}
+  if(displayed&&!crossing)returning={from:displayed,start:performance.now()}
   changed=true
  }
  function preset(waterY){
@@ -116,48 +116,40 @@ export function harbor(canvas,night=true){
   return [W*(mobile?.78:.79),H*(mobile?.435:.24)]
  }
  function setNight(next,event,animate){
-  // A mouse can move during the orbit. Taps and keyboard toggles use the preset.
+  // A mouse can move during the crossing. Taps and keyboard toggles use the preset.
   const box=canvas.getBoundingClientRect()
   const mouse=event.detail>0&&event.pointerType!=='touch'&&event.clientY>=box.top&&event.clientY<box.bottom
   pointer=mouse?[event.clientX-box.left,event.clientY-box.top]:null
   const start=displayed||preset(horizon*dy)
-  orbit=animate?{start,side:start[0]<W/2?-1:1,from:nightMix,at:performance.now()}:null
+  crossing=animate?{start,side:start[0]<W/2?-1:1,from:nightMix,at:performance.now()}:null
   night=next
   returning=null
   changed=true
  }
  function position(waterY,reduceMotion){
   const [x,y]=preset(waterY)
-  const goal=pointer||[x,y]
-  if(orbit&&!reduceMotion){
-   const {start,side,from,at}=orbit
-   const p=clamp((performance.now()-at)/2800)
-   nightMix=lerp(from,Number(night),wave(.15,.35,p))
-   const sink=waterY+radius*1.6
-   // Set on the current side, then rise on the far shore while occluded.
-   if(p<.27){
-    const a=wave(0,.27,p)
+  const sink=waterY+radius
+  const goal=pointer?[pointer[0],night?pointer[1]:Math.min(pointer[1],sink)]:[x,y]
+  if(crossing&&!reduceMotion){
+   const {start,side,from,at}=crossing
+   const p=clamp((performance.now()-at)/1460)
+   // Exchange the two discs only once both are behind the horizon.
+   nightMix=lerp(from,Number(night),wave(.30,.54,p))
+   if(p<.42){
+    const a=wave(0,.42,p)
     return [lerp(start[0],W*(.5+side*.33),a),lerp(start[1],Math.max(start[1],sink),a)]
    }
-   const left=W*(.5-side*.36),center=waterY*.52
-   if(p<.39){
-    const a=(p-.27)/.12
-    return [left,lerp(sink,center,a*a*(2-a))]
-   }
-   // One continuous revolution, followed by a curved approach to the live pointer.
-   if(p<.84){
-    const a=(p-.39)/.45
-    const angle=Math.PI*2*(a+.52*a*a*(1-a))
-    return [W*(.5-side*.36*Math.cos(angle)),center-waterY*.36*Math.sin(angle)]
-   }
    if(p<1){
-    const a=(p-.84)/.16,b=smooth(a)
-    return [lerp(left,goal[0],b),lerp(center,goal[1],b)-waterY*.38*a*(1-a)**2]
+    // A single quadratic arc from the opposite shore to the live pointer.
+    const u=(p-.42)/.58,a=u*(1.68-.68*u)
+    const riseX=W*(.5-side*.36)
+    const controlY=Math.min(goal[1],.11*waterY)-.34*Math.max(0,goal[1]-.24*waterY)
+    return [lerp(riseX,goal[0],a),lerp(lerp(sink,controlY,a),lerp(controlY,goal[1],a),a)]
    }
   }
-  orbit=null
+  crossing=null
   nightMix=Number(night)
-  if(pointer)return pointer
+  if(pointer)return goal
   if(returning&&!reduceMotion){
    const progress=(performance.now()-returning.start)/450
    if(progress<1){
@@ -295,18 +287,19 @@ export function harbor(canvas,night=true){
     }
    }
   }
-  pointer=displayed=returning=orbit=null
+  pointer=displayed=returning=crossing=null
   changed=true
  }
  // Layer the colors by solar height, with the deepest reds near the horizon.
  // The five sky samples run from the zenith down to the waterline.
  const midnight=[[3,7,19],[5,13,31],[9,21,47],[16,34,65],[29,49,78],[14,31,56],[8,15,25]]
  const skies=[
-  [-.14,[[121,108,174],[196,117,152],[238,122,118],[249,124,84],[255,168,105],[154,92,113],[44,78,105]]],
-  [0,   [[161,110,166],[221,101,119],[250,84,72],[255,69,37],[255,105,42],[171,78,89],[49,79,109]]],
-  [.11, [[112,154,214],[192,163,198],[253,159,129],[255,137,72],[255,208,121],[147,115,127],[49,103,139]]],
-  [.24, [[69,158,225],[124,193,242],[175,220,253],[248,208,178],[255,228,179],[71,148,190],[35,104,153]]],
-  [.40, [[50,151,229],[103,189,251],[148,213,255],[184,230,255],[216,244,255],[50,151,211],[30,107,161]]]
+  [-.10,[[68,27,55],[105,31,56],[156,39,48],[209,51,35],[248,86,36],[112,49,63],[27,40,63]]],
+  [0,   [[82,43,79],[134,48,73],[192,58,59],[239,72,36],[255,134,53],[136,60,68],[35,49,74]]],
+  [.10, [[87,67,120],[159,79,109],[222,91,79],[253,120,59],[255,184,86],[151,85,87],[43,62,87]]],
+  [.21, [[80,114,180],[150,132,179],[225,146,133],[253,161,97],[255,213,137],[151,113,125],[45,86,119]]],
+  [.34, [[62,150,219],[116,182,234],[166,207,244],[243,201,169],[255,229,175],[78,143,182],[35,104,153]]],
+  [.46, [[50,151,229],[103,189,251],[148,213,255],[184,230,255],[216,244,255],[50,151,211],[30,107,161]]]
  ]
  function paintAtmosphere(t,waterY,day,height){
   const waterline=waterY/H
@@ -342,17 +335,19 @@ export function harbor(canvas,night=true){
   displayed=position(waterY,reduceMotion)
   const [sunX,sunY]=displayed
   const altitude=waterY-sunY
-  const elevation=altitude/H
+  // Normalize the sky above the water and the last half-disc below it separately.
+  const elevation=altitude>=0?altitude/waterY:Math.max(-.1,.1*altitude/radius)
+  document.documentElement.classList?.toggle('afterglow',nightMix>.45||elevation<.16)
   const moon=nightMix>=.5
-  const day=(1-nightMix)*wave(.04,.32,elevation)
-  const light=lerp(.54+.46*wave(.01,.33,elevation),.115,nightMix)
-  const above=wave(-radius*1.22,radius*.22,altitude)
-  const warmth=(1-nightMix)*wave(.30,.015,elevation)
+  const day=(1-nightMix)*wave(.045,.42,elevation)
+  const light=lerp(.27+.73*wave(-.08,.43,elevation),.115,nightMix)
+  const above=wave(-radius,radius*.22,altitude)
+  const warmth=(1-nightMix)*wave(.41,.045,elevation)
   const dusk=nightMix
-  const windowDusk=lerp(.39*wave(.1,-.08,elevation),1,nightMix)
-  const sunColor=moon?'#f1f7ff':warmth>.6?'#ffedaf':'#fff9d6'
-  const glint=moon?'#b0dbff':seaGlint[Math.round(warmth*32)]
-  const spread=moon?Math.max(radius*2.12,W*.062):Math.max(radius*3.6,W*.095)
+  const windowDusk=lerp(.57*wave(.17,-.10,elevation),1,nightMix)
+  const sunColor=moon?'#fff4ba':warmth>.6?'#ffedaf':'#fff9d6'
+  const glint=moon?'#ffdf93':seaGlint[Math.round(warmth*32)]
+  const spread=moon?Math.max(radius*2.38,W*.068):Math.max(radius*3.6,W*.095)
   const diskSquared=radius*radius
   const spreadSquared=spread*spread
   const lightReachSquared=6.25*spreadSquared
@@ -417,7 +412,7 @@ export function harbor(canvas,night=true){
       if(d2<diskSquared){
        if(moon){
         const value=lunarSurface(distX/radius,distY/radius)
-        write(pick('x+%#&@M@',value),moonInk[Math.round(32*value)],.91+.09*value,value>.84?1:0)
+        write(pick('x+%#&@M@',value),moonInk[Math.round(32*value)],1,value>.66?3:1)
        }else write(pick('%%#@M',grain),sunColor,.98)
       }else{
        // The light falls off through the same ASCII field as the sky.
@@ -425,7 +420,7 @@ export function harbor(canvas,night=true){
        const diffuse=above*exp(-d2/(4*spreadSquared))
        const cloud=clouds[i]
        const falloff=wave(lightReachSquared,spreadSquared*.7,d2)
-       const energy=moon?falloff*(.54*halo+.14*diffuse*cloud+.12*diffuse)*ripple:falloff*(halo*(.48+.31*band)+diffuse*(.17+.72*cloud)
+       const energy=moon?falloff*(.65*halo+.19*diffuse*cloud+.14*diffuse)*ripple:falloff*(halo*(.48+.31*band)+diffuse*(.17+.72*cloud)
         +.35*above*exp(-d2/(diskSquared*2.6)))*ripple
        const density=energy+.25*(grain-.5)
        if(density>.105&&energy>.035){
@@ -493,7 +488,7 @@ export function harbor(canvas,night=true){
     const trail=u>7&&u<43?wave(43,7,u)*exp(-((v-.06*(u-7))**2)/1.4):0
     const reflection=v>0&&v<5&&u>0&&u<11?wave(5,0,v):0
     const waveX=distX/dx+8*(q-.5)
-    const width=moon?32-a*4+Math.max(0,altitude)/dy*.55:44-a*9+Math.max(0,altitude)/dy*1.6
+    const width=moon?43-a*4.7+Math.max(0,altitude)/dy*.55:44-a*9+Math.max(0,altitude)/dy*1.6
     const path=exp(-(waveX*waveX)/width)*transmission*above
     const shade=1-.74*exp(-((x-sx)**2)/(400-a*16))
     const water=(.66*q+.34*rip)*fade*shade*(.51+.48*light)+.22*day*fade
@@ -505,7 +500,7 @@ export function harbor(canvas,night=true){
      const offset=x-torchX+4*(q-.5)+1.6*(rip-.5)
      torch=torchRow*exp(-offset*offset/(3.6-a*.32))*(.38+.72*rip)*(1-clamp(path+trail))
     }
-    const k=water+torch+lamps*.6+(.43+.57*rip)*(path*(.58+.38*nightMix)*fade+halo*.35+reflection*.28+trail*.52)
+    const k=water+torch+lamps*.6+(.43+.57*rip)*(path*(.58+.56*nightMix)*fade+halo*.35+reflection*.28+trail*.52)
     if(k<.19)continue
     const sea=day>.6&&q>.57?'#bbf1ff':waterColors[Math.round(clamp(light*.6+day*.3+q*.12)*32)]
     const color=torch>.14&&path<.28&&trail<.2?(torch>.4?'#ffda91':'#ffac56')
@@ -530,5 +525,5 @@ export function harbor(canvas,night=true){
   }
   ctx.globalAlpha=1
  }
- return {build,frame,release,setNight,get changed(){return changed||!!returning||!!orbit}}
+ return {build,frame,release,setNight,get changed(){return changed||!!returning||!!crossing}}
 }
