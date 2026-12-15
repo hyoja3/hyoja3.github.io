@@ -1,6 +1,6 @@
 // Responsive ASCII adaptation of ASCII Magic's liberty-harbor-dawn (MIT, art/LICENSE.txt).
 import {fbm,noise2,rng,clamp,lerp,smooth} from './art/lib/kit.js'
-import {across} from './art/lib/scene.js'
+import {across,hex} from './art/lib/scene.js'
 const statue=String.raw`      )
      ((
     (%%)
@@ -63,11 +63,20 @@ const copper=Array.from({length:32},(_,j)=>rgb(mix([37,86,104],[160,252,216],j/3
 const stone=Array.from({length:32},(_,j)=>rgb(mix([51,68,98],[204,215,222],j/31)))
 const tones=(a,b,count=32)=>Array.from({length:count+1},(_,i)=>rgb(mix(a,b,i/count)))
 const windowPalette=['#ffd37c','#fff3be','#ffba56','#fff7d9','#b6e1ff','#ffcf98']
-const waterColors=tones([68,99,145],[128,204,253])
+const waterInk=Array.from({length:33},(_,i)=>mix([68,99,145],[128,204,253],i/32))
+const waterColors=waterInk.map(rgb)
 const bronze=tones([104,138,165],[255,188,121])
 const seaGlint=tones([169,223,255],[255,177,99])
 const dawnColors=tones([110,154,214],[246,138,127])
  .concat(tones([246,138,127],[255,188,117]).slice(1))
+// Blend illuminated foam in linear light so overlapping reflections stay luminous.
+function wakeColor(foam,lunar,city,flame){
+ const moonWeight=1.8*lunar,cityWeight=3.2*city,fireWeight=2.4*flame
+ const total=foam+moonWeight+cityWeight+fireWeight
+ const channel=(cool,silver,amber,orange)=>Math.round(Math.sqrt(
+  (foam*cool*cool+moonWeight*silver*silver+cityWeight*amber*amber+fireWeight*orange*orange)/total))
+ return [channel(149,255,255,255),channel(185,230,197,172),channel(210,114,115,78)]
+}
 const vessel=[
  '     i     ',
  '   _[=]__  ',
@@ -196,17 +205,17 @@ export function harbor(canvas,night=true){
    cells[x+n*y]={ch,color,opacity:clamp(opacity),material}
    if(material==='city'||material==='land'||material==='stone')seaStart[x]=Math.min(seaStart[x],y)
   }
+  const cloudField=(x,y)=>fbm(x*.022,y*.157+1.7,5,27)*.75+fbm(x*.014+6,y*.36,4,8)*.25
   for(let y=0;y<horizon;y++)for(let x=0;x<n;x++){
    const seed=R()
    const index=x+y*n
    skyGrain[index]=seed
-   const noise=fbm(x*.022,y*.157+1.7,5,27)
-   const wisp=fbm(x*.014+6,y*.36,4,8)
-   const vapor=noise*.75+wisp*.25
+   const vapor=cloudField(x,y)
    clouds[index]=wave(.41,.77,vapor)*wave(58,14,horizon-y)
-   // Keep the same wisps at all heights at night, with gaps for clear sky.
-   const haze=wave(.47,.79,vapor)
-   if(seed<.32+.64*haze)nightClouds[index]=haze
+   // Wrap a continuous copy of the daylight texture for the moving night sky.
+   const edge=wave(.78*n,n,x)
+   const rolling=edge?lerp(vapor,cloudField(x-n,y),edge):vapor
+   nightClouds[index]=wave(.39,.75,rolling)
    if(seed>.996)stars.push({x:(x+.5)*dx,y:(y+.5)*dy,seed,col:x})
   }
   // Two layers of towers, with a tapered One World Trade Center.
@@ -407,18 +416,25 @@ export function harbor(canvas,night=true){
    const ripple=moon?1+.029*Math.sin(y*.76+t*1.05):.94+.06*Math.sin(y*.76+t*1.65)
    const fade=wave(.96,.12,-a/(m-horizon))
    const torchRow=a<=-3?torchPower*wave(12,3,-a)*fade:0
+   const wakeTorch=a<=-3?torchPower*wave(keel-horizon+6,3,-a)*fade:0
+   // Different heights drift at slightly different speeds. Interpolate between cells.
+   const wind=(t*(2.45+.54*Math.sin(y*.072))+1.45*Math.sin(.46*t+y*.23))%n
+   const shift=Math.floor(wind),fraction=wind-shift
+   const swell=.045*Math.sin(t*1.16+y*.71)
    for(let x=0;x<n;x++){
     const i=x+n*y,cell=cells[i]
     const distX=(x+.5)*dx-sunX
     index=i
     const d2=distX*distX+distY*distY
     if(y<horizon&&!cell){
-     // Draw faint blue cloud glyphs first so birds, the disc and its halo take priority.
-     const haze=nightClouds[i]
-     if(nightMix>0&&haze>.12){
-      const lit=above*wave(lightReachSquared,diskSquared,d2)
-      const density=.81*haze+.19*skyGrain[i]
-      write(pick('....::---=',density),'#83a4ce',nightMix*haze*(.17+.095*lit))
+     if(nightMix>0){
+      const col=(x-shift+n)%n
+      const haze=lerp(nightClouds[y*n+col],nightClouds[y*n+(col+n-1)%n],fraction)
+      if(haze>.09){
+       const lit=above*wave(lightReachSquared,diskSquared,d2)
+       const density=haze*(.88+swell)+.17*(skyGrain[i]-.5)
+       if(density>.12)write(pick('...::---==++*',density),'#8eafd4',nightMix*haze*(.25+.13*lit))
+      }
      }
      const bird=birds.get(i)
      if(bird){
@@ -520,6 +536,8 @@ export function harbor(canvas,night=true){
     const q=noise2(x*.15+t*.43,y*4,7),rip=noise2(x*.35-t*.52,y*5,19)
     const trail=u>7&&u<43?wave(43,7,u)*exp(-((v-.06*(u-7))**2)/1.4):0
     const reflection=v>0&&v<5&&u>0&&u<11?wave(5,0,v):0
+    const foam=clamp(trail+reflection*.52)
+    const wake=nightMix*wave(.015,.32,foam)
     const waveX=distX/dx+8*(q-.5)
     const width=moon?43-a*4.7+Math.max(0,altitude)/dy*.55:44-a*9+Math.max(0,altitude)/dy*1.6
     const path=exp(-(waveX*waveX)/width)*transmission*above
@@ -529,15 +547,25 @@ export function harbor(canvas,night=true){
     const lamps=(waterLights[col]||0)*exp(a*.12)*Math.max(0,q*1.8-.65)*windowDusk
     // Bend a short, broken glint through the existing wave cells below the island.
     let torch=0
-    if(torchRow>0&&Math.abs(x-torchX)<8){
+    if((torchRow>0||wake>0)&&Math.abs(x-torchX)<8){
      const offset=x-torchX+4*(q-.5)+1.6*(rip-.5)
-     torch=torchRow*exp(-offset*offset/(3.6-a*.32))*(.38+.72*rip)*(1-clamp(path+trail))
+     const strength=lerp(torchRow*(1-clamp(path+trail)),Math.max(torchRow,wakeTorch),wake)
+     torch=strength*exp(-offset*offset/(3.6-a*.32))*(.38+.72*rip)
     }
     const k=water+torch+lamps*.6+(.43+.57*rip)*(path*(.58+.64*nightMix)*fade+halo*.35+reflection*.28+trail*.52)
     if(k<.19)continue
-    const sea=day>.6&&q>.57?'#bbf1ff':waterColors[Math.round(clamp(light*.6+day*.3+q*.12)*32)]
-    const color=torch>.14&&path<.28&&trail<.2?(torch>.4?'#ffda91':'#ffac56')
-     :trail>.24?'#95b9d2':lamps>.1?'#ffc573':path>.28||halo>.45||reflection>.5?path>.76?sunColor:glint:q>.74&&a>-7&&horiz[x]>.36?glint:sea
+    const seaIndex=Math.round(clamp(light*.6+day*.3+q*.12)*32)
+    const sea=day>.6&&q>.57?'#bbf1ff':waterColors[seaIndex]
+    let color=torch>.14&&path<.28&&(moon||trail<.2)?(torch>.4?'#ffda91':'#ffac56')
+     :lamps>.1?'#ffc573':path>.28||halo>.45||(!moon&&reflection>.5)?path>.76?sunColor:glint:q>.74&&a>-7&&horiz[x]>.36?glint:sea
+    if(!moon&&trail>.24)color='#95b9d2'
+    if(moon&&wake>0){
+     // Broken water also catches light just to either side of a window reflection.
+     const nearby=(waterLights[col-1]||0)+(waterLights[col+1]||0)
+     const city=lamps+.15*nearby*exp(a*.12)*windowDusk
+     const tint=wakeColor(.23+.19*foam,path*fade+.26*halo,city,torch)
+     color=rgb(wake===1?tint:mix(color===sea?waterInk[seaIndex]:hex(color),tint,wake))
+    }
     write(pick(' ..:--=~++#%@',k),color,k*1.17)
    }
   }
