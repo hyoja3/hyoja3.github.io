@@ -135,7 +135,7 @@ const inkRGB=ink=>ink[0]==='#'?hex(ink):ink.slice(4,-1).split(',').map(Number)
 function illuminate(ink,tint,strength){
  return rgb(mix(inkRGB(ink),tint,strength))
 }
-export function harbor(canvas,night=true){
+export function harbor(canvas,night=true,miniature=false){
  const ctx=canvas.getContext('2d')
  let W,H,dx,dy,n,m,horizon,sx,mobile,cells,stars,skyGrain,clouds,skyline,seaStart,radius,windows,waterLights,glyphs,inks,levels,glows,dpr
  let torchX,crossing=null,nightMix=Number(night)
@@ -210,21 +210,25 @@ export function harbor(canvas,night=true){
   returning=null
   return [x,y]
  }
- window.addEventListener('pointermove',track,{passive:true})
- canvas.addEventListener('pointerdown',track,{passive:true})
- document.documentElement.addEventListener('pointerleave',release)
- window.addEventListener('blur',release)
- window.addEventListener('scroll',release,{passive:true})
+ if(!miniature){
+  window.addEventListener('pointermove',track,{passive:true})
+  canvas.addEventListener('pointerdown',track,{passive:true})
+  document.documentElement.addEventListener('pointerleave',release)
+  window.addEventListener('blur',release)
+  window.addEventListener('scroll',release,{passive:true})
+ }
  function build(){
-  W=canvas.clientWidth;H=canvas.clientHeight;mobile=W<=700
-  dpr=Math.min(2,devicePixelRatio||1)
+  W=miniature?canvas.width:canvas.clientWidth
+  H=miniature?canvas.height:canvas.clientHeight
+  mobile=!miniature&&W<=700
+  dpr=miniature?1:Math.min(2,devicePixelRatio||1)
   const tall=W/H<1.23
-  const size=mobile?Math.min(W*.83,H*.345):Math.min(H*.54,W*.405,660)
+  const size=miniature?H*.56:mobile?Math.min(W*.83,H*.345):Math.min(H*.54,W*.405,660)
   dy=size/statue.length;dx=dy*.63
   n=Math.ceil(W/dx);m=Math.ceil(H/dy)
   horizon=Math.round((mobile?.81:tall?.746:.722)*m)
-  sx=Math.round(n*(mobile?.46:.667))
-  radius=Math.min(6.7*dy,.057*W)
+  sx=Math.round(n*(miniature?.5:mobile?.46:.667))
+  radius=miniature?dy*8.5:Math.min(6.7*dy,.057*W)
   canvas.width=Math.ceil(W*dpr);canvas.height=Math.ceil(H*dpr)
   ctx.setTransform(dpr,0,0,dpr,0,0)
   ctx.font='bold '+(dy*1.05)+'px "Courier New",monospace'
@@ -477,7 +481,7 @@ export function harbor(canvas,night=true){
   const altitude=waterY-sunY
   // Normalize the sky above the water and the last half-disc below it separately.
   const elevation=altitude>=0 ? .50*altitude/(waterY-noonY()) : Math.max(-.1,.1*altitude/radius)
-  document.documentElement.classList?.toggle('afterglow',nightMix>.45||elevation<.26)
+  if(!miniature)document.documentElement.classList?.toggle('afterglow',nightMix>.45||elevation<.26)
   const moon=nightMix>=.5
   const day=(1-nightMix)*wave(.10,.46,elevation)
   const light=lerp(.27+.73*wave(-.05,.47,elevation),.115,nightMix)
@@ -498,7 +502,7 @@ export function harbor(canvas,night=true){
   // Start the first visible crossing 1.6 seconds before the first launch.
   const leadIn=crossingTime*.1875
   const passage=(t+leadIn-1.6)%(crossingTime*1.125)-leadIn
-  const ship=Math.round(mastAt(passage)*n)-5
+  const ship=Math.round((miniature?.29:mastAt(passage))*n)-5
   const keel=horizon+Math.max(7,Math.round((m-horizon)*.38))
   const active=reduceMotion||nightMix<1?[]:ferryShow(passage,keel)
   const flashes=active.filter(f=>f.power>.001)
@@ -522,6 +526,7 @@ export function harbor(canvas,night=true){
   const birds=new Map(),backlit=[]
   for(let i=0;i<4;i++){
    let bx=Math.floor((t*2.6+n*.521+i*5)%(n+65))-1,by=Math.round(horizon-31+i*1.7+Math.sin(t*.6+i)*1.6)
+   if(miniature)bx=Math.round(n*.13)+i*6
    if(mobile)by+=5
    if(!mobile&&bx<n*.51)by-=Math.floor(m*.25)
    const wing=Math.sin(t*3+i)>.1
@@ -758,7 +763,7 @@ export function harbor(canvas,night=true){
   }
   ctx.globalAlpha=1
  }
- return {build,frame,release,setNight,get changed(){return changed||!!returning||!!crossing}}
+ return {build,frame,release,setNight,get grid(){return {n,m,dx,dy}},get changed(){return changed||!!returning||!!crossing}}
 }
 
 // Shared glyph patterns for the research miniature.

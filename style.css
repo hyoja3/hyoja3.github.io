@@ -68,6 +68,7 @@ small,footer{font: .875rem/1.7 var(--mono);color:var(--muted)}
 article{display:grid;align-items:center;grid-template-columns:23% 1fr;gap:5%}
 article+article{border-top:1px solid var(--rule);margin-top:35px;padding-top:35px}
 article canvas{width:100%;aspect-ratio:1}
+[data-theme="light"] #research article:last-child canvas{border-radius:5%}
 article p:last-child{margin:10px 0 0}
 summary{cursor:pointer;list-style:none;position:relative;padding-right:40px}
 summary::-webkit-details-marker{display:none}

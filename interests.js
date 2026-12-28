@@ -1,11 +1,16 @@
-import {statue,vessel,moonFace,moonInk} from './harbor.js?v=55'
+import {harbor,statue,vessel,moonFace,moonInk} from './harbor.js?v=56'
 
 const size=432,half=size/2
 const {sin,cos,PI}=Math
 const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
 const random=i=>{const n=sin(i*17.41+1.34)*43758.5453;return n-Math.floor(n)}
-const glyph=(g,ch,x,y,ink,a=1)=>{
- g.fillStyle=ink;g.globalAlpha=a;g.fillText(ch,x,y)
+const glyph=(g,ch,x,y,ink,a=1,weight=0)=>{
+ g.fillStyle=ink;g.globalAlpha=a
+ if(weight){
+  g.lineWidth=weight;g.strokeStyle=ink
+  g.strokeText(ch,x,y)
+ }
+ g.fillText(ch,x,y)
 }
 
 // Each half orbit advances one pier, alternating between opposite sides of the road.
@@ -56,10 +61,10 @@ function raster(project){
 }
 function bridge(dark,project,travel){
  const grid=raster(project),{block,face}=grid
- const blue=dark?'#91b8df':'#34658d',slate=dark?'#577594':'#648bad'
- const white=dark?'#d1e6f5':'#164b74'
+ const blue=dark?'#91b8df':'#123d5d',slate=dark?'#577594':'#325b7b'
+ const white=dark?'#d1e6f5':'#06233f'
  const road=['. : ',slate,.56],curb=['-=',blue,.9],stripe=['==',white,.94]
- const deck=['@#',white,.82],side=['+:',blue,.65],front=['#x',slate,.86]
+ const deck=['@#',white,.82],side=[dark?'+:':'x+',blue,dark?.65:.92],front=['#x',slate,dark?.86:1]
  const offset=travel%pierGap
  for(let j=-6;j<=7;j++){
   const z=4.5*j-offset%4.5
@@ -96,10 +101,10 @@ function bridge(dark,project,travel){
 function vehicle(project,dark){
  const z=0
  const grid=raster(project),{block,face}=grid
- const roof=['@#',dark?'#ffebbc':'#b05208',1],paint=['%#',dark?'#ffb14f':'#dc6309',1]
- const side=['x%',dark?'#ff8e44':'#ab390a',1],glass=['+=',dark?'#89cee7':'#196189',1]
- const tire=['#',dark?'#627998':'#35516d',.84],rim=['@',dark?'#e3f4ff':'#073558',1]
- const lamp=['@',dark?'#fffbcc':'#97300a',1]
+ const roof=['@#',dark?'#ffebbc':'#fc8d17',1],paint=['%#',dark?'#ffb14f':'#e24b00',1]
+ const side=['x%',dark?'#ff8e44':'#b52b00',1],glass=[dark?'+=':'#=',dark?'#89cee7':'#07304c',1]
+ const tire=['#',dark?'#627998':'#041a33',.84],rim=['@',dark?'#e3f4ff':'#c6efff',1]
+ const lamp=['@',dark?'#fffbcc':'#fff8cc',1]
  block(-1.05,1.05,.05,.06,z-2.15,z+2.12,[':',dark?'#233c55':'#91b9d2',.54],side,side)
  block(-.95,.95,.32,.91,z-2.1,z+2.1,paint,side,paint)
  block(-.96,.96,.36,.48,z-2.08,z+2.12,side,side,tire)
@@ -147,10 +152,10 @@ function tracking(g,t,dark){
   const [chars,color,alpha]=cell
   const ch=chars[(i*37+Math.floor(i/W)*13)%chars.length]
   const visibility=near?1:ease((scene.depth[i]-14)/8)
-  if(visibility&&ch!==' ')glyph(g,ch,(i%W+.5)*dx,(Math.floor(i/W)+.5)*dy,color,alpha*visibility)
+  if(visibility&&ch!==' ')glyph(g,ch,(i%W+.5)*dx,(Math.floor(i/W)+.5)*dy,color,alpha*visibility,dark?0:near?1.25:.54)
  }
  const hidden=total>0&&visible/total<.53
- const ink=hidden?(dark?'#ffaf59':'#b14903'):(dark?'#68ffcf':'#007864')
+ const ink=hidden?(dark?'#ffaf59':'#bd3200'):(dark?'#68ffcf':'#005f46')
  // Project the predicted 3D envelope even while its samples are occluded.
  const box=[]
  for(const x of [-1,1])for(const [h,d] of [[0,-2.1],[0,2.1],[1.67,-1.24],[1.67,.24]])box.push(project(x,h,d))
@@ -158,12 +163,16 @@ function tracking(g,t,dark){
  const left=Math.min(...xs)-6,top=Math.min(...ys)-6
  const width=Math.max(...xs)+6-left,height=Math.max(...ys)+6-top
  const nx=Math.ceil(width/8),ny=Math.ceil(height/12)
- g.font='bold 15px "Courier New",monospace'
+ g.font=(dark?'bold 15px':'bold 17px')+' "Courier New",monospace'
+ const edge=(ch,x,y)=>{
+  if(!dark)glyph(g,ch,x,y,'#f6fcff',1,3.8)
+  glyph(g,ch,x,y,ink,1,dark?0:1.45)
+ }
  for(const side of [0,1]){
   for(let i=0;i<=nx;i++)if(!hidden||i%2===0||i===nx)
-   glyph(g,i===0||i===nx?'+':'-',left+width*i/nx,top+side*height,ink)
+   edge(i===0||i===nx?'+':'-',left+width*i/nx,top+side*height)
   for(let j=1;j<ny;j++)if(!hidden||j%2===0)
-   glyph(g,'|',left+side*width,top+height*j/ny,ink)
+   edge('|',left+side*width,top+height*j/ny)
  }
 }
 
@@ -194,8 +203,8 @@ function geometry(g,t,dark){
  const loss=ease((phase-1.05)/.98)*ease((6.08-phase)/1.25)
  const surface=ease((phase-2.1)/2.65)*ease((8-phase)/1.98)
  const normals=[st,-st,ca*ct,-ca*ct,sa*ct,-sa*ct]
- const ink=dark?'#79d6d2':'#007985',lit=dark?'#b1fff6':'#034e62'
- const dim=dark?'#5597a8':'#3b849b',repair=dark?'#ffb383':'#a34816'
+ const ink=dark?'#79d6d2':'#005367',lit=dark?'#b1fff6':'#00857e'
+ const dim=dark?'#5597a8':'#052647',repair=dark?'#ffb383':'#d44a05'
  // Keep material and glyph identity stable while each face turns.
  const colors=[lit,dim,ink,ink,dim,dim]
  const scale=110
@@ -213,18 +222,19 @@ function geometry(g,t,dark){
   // Fade alternate rows as they turn edge-on to avoid overprinting.
   const spacing=face<2 ? ((i+j)%2 ? .13 : 1) : (i%2 ? ease((n-.22)/.55) : 1)
   const shade=face===0?1:.53+.32*(face<4?sa*Z:-ca*X)
-  const pointAlpha=(.055+.83*f)*(.72+.28*seed)*(1-missing)
-  const meshAlpha=f*spacing*(.68+.32*shade)
+  const pointAlpha=(dark?(.055+.83*f)*(.72+.28*seed):(.045+.955*f)*(.91+.09*seed))*(1-missing)
+  const meshAlpha=f*spacing*(dark?.68+.32*shade:.88+.12*shade)
   const opacity=pointAlpha*(1-local)+meshAlpha*local
   if(opacity<.01)continue
-  const ramp=(seed>.88?'+':seed>.79?'o':'.')+':+x'+(seam?'@':diagonal?'#':face===0?'%':face<4?'x':'+')
+  const ramp=(seed>.88?'+':seed>.79?'o':'.')+':+x'+(seam?'@':diagonal?'#':face===0?'%':face<4?'x':dark?'+':'%')
   const step=local*4,index=Math.floor(step),blend=ease(step-index)
   const color=colors[face]
   const mark=(ch,alpha)=>{
    if(alpha<.006)return
    const tint=missing*local
-   glyph(g,ch,px,py,color,alpha*(1-tint))
-   if(tint)glyph(g,ch,px,py,repair,alpha*tint)
+   const weight=dark?0:1.8-1.15*local
+   glyph(g,ch,px,py,color,alpha*(1-tint),weight)
+   if(tint)glyph(g,ch,px,py,repair,alpha*tint,weight)
   }
   mark(ramp[index],opacity*(1-blend))
   if(blend)mark(ramp[index+1],opacity*blend)
@@ -234,22 +244,22 @@ function geometry(g,t,dark){
 // Recompose the hero on a square grid, sharing its original copper, moon and ferry art.
 const cols=114,rows=74,water=57
 
-function harborCells(dark){
+function nightCells(){
  const grid=Array(cols*rows)
  const put=(x,y,ch,color,a=1)=>{
   if(ch!==' '&&x>=0&&x<cols&&y>=0&&y<rows)grid[x+cols*y]={ch,color,a}
  }
- const gold=dark?'#ffcb78':'#c94c17',blue=dark?'#7daed9':'#246a9d'
- const copper=dark?'#8be6ce':'#006e69'
- const sky=dark?'#709bbc':'#287cba'
- const mx=29,my=dark?26:18
+ const gold='#ffcb78',blue='#7daed9'
+ const copper='#8be6ce'
+ const sky='#709bbc'
+ const mx=29,my=26
  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
   const r=random(1+y*cols+x),d=Math.hypot((x-mx)*rows/cols,y-my)
   if(y<water){
    if(d<=8.5){
     const mark=moonFace[Math.round(6+(y-my)*6/8.5)][Math.round(10+(x-mx)*rows/cols*10/8.5)]
     const [ch,color]=moonInk[mark]
-    put(x,y,dark?ch:'@',dark?color:'#e06a16')
+    put(x,y,ch,color)
    }else if(d<20&&r>(d-8)/14){
     put(x,y,d<11?'+':r>.84?'=':'-',gold,.8*(20-d)/12)
    }else if(r>.989)put(x,y,'+',sky,.6)
@@ -262,7 +272,7 @@ function harborCells(dark){
   const w=3+Math.floor(random(x)*6)
   const h=3+Math.floor(random(x+15)*(x>81?16:7))
   for(let i=0;i<w;i++)for(let j=1;j<=h;j++){
-   const lamp=dark&&random(x+i+j*127)>.71
+   const lamp=random(x+i+j*127)>.71
    put(x+i,water-j,lamp?'+':i%2?'|':'#',lamp?gold:blue,lamp?1:.78)
   }
   x+=w+1
@@ -270,7 +280,7 @@ function harborCells(dark){
  for(let j=1;j<=31;j++){
   const w=j>23?0:Math.round(5-j*.14)
   for(let x=-w;x<=w;x++){
-   const lamp=dark&&w>1&&random(j*61+x)>.66
+   const lamp=w>1&&random(j*61+x)>.66
    put(99+x,water-j,lamp?'*':x===-w&&w?'/':'|',lamp?gold:blue,.95)
   }
  }
@@ -294,10 +304,12 @@ function harborCells(dark){
 
 // Restore large forms first, then detail. Each noisy glyph converges on
 // a fixed cell of the original still, or disappears where the sky is empty.
-const cache=new Map()
+let nightNoise
 function generation(g,t,dark){
- if(!cache.has(dark)){
-  const grid=harborCells(dark)
+ const p=ease((Math.min(t,12-t)-.25)/3.65)
+ if(!dark)return daylight(g,p)
+ if(!nightNoise){
+  const grid=nightCells()
   const cells=[]
   for(let i=0;i<cols*rows;i++){
    const target=grid[i],seed=random(i+730)
@@ -314,17 +326,16 @@ function generation(g,t,dark){
   vessel.forEach((line,j)=>[...line].forEach((ch,k)=>{
    if(ch===' ')return
    const i=cols*rows+j*32+k,seed=random(i+730)
-   const color=j===0?'#ff5447':dark?'#ffefd2':'#123e65'
+   const color=j===0?'#ff5447':'#ffefd2'
    cells.push({target:{ch,color,a:1},seed,delay:.08+.56*random(i+9),
     i,x:174+(k-(line.length-1)/2)*advance,y:360+j*12})
   }))
-  cache.set(dark,cells)
+  nightNoise=cells
  }
- const p=ease((Math.min(t,12-t)-.25)/3.65)
- const palette=dark?['#98dbce','#ffca82','#97b6d7','#8097b2']:['#007367','#a44718','#225f89','#41678c']
+ const palette=['#98dbce','#ffca82','#97b6d7','#8097b2']
  const chars='.:+*#%=@'
  g.font='bold 7px "Courier New",monospace'
- for(const {target,seed,delay,i,x,y} of cache.get(dark)){
+ for(const {target,seed,delay,i,x,y} of nightNoise){
   const done=ease((p-delay)/.28)
   if(i>=cols*rows){
    const phase=14*p+seed,base=Math.floor(phase),mix=ease(phase-base)
@@ -340,6 +351,51 @@ function generation(g,t,dark){
    glyph(g,chars[Math.floor(n*8)],x,y,ink,(1-done)*(.33+.65*n))
   }
   if(target&&done>0)glyph(g,target.ch,x,y,target.color,done*target.a)
+ }
+}
+// Freeze the daylight hero once. One opacity sample per actual character cell
+// keeps the mast, waves and birds on the same reversible noise schedule.
+let noon
+function buildNoon(){
+ const frame=document.createElement('canvas')
+ frame.width=frame.height=size
+ const scene=harbor(frame,false,true)
+ scene.build()
+ scene.frame(0,true)
+ const {n,m,dx,dy}=scene.grid
+ const mask=document.createElement('canvas')
+ mask.width=n;mask.height=m
+ const context=mask.getContext('2d'),alpha=context.createImageData(n,m)
+ const delay=new Float32Array(n*m),specks=[]
+ for(let i=0;i<n*m;i++){
+  const x=i%n,y=Math.floor(i/n)
+  const group=random(Math.floor(x/9)+Math.floor(y/6)*37)
+  delay[i]=.37*random(i+9)+.24*group+.06
+  const seed=random(i+730)
+  if(seed>.68)specks.push({i,seed,x:(x+.5)*dx,y:(y+.5)*dy})
+ }
+ return {frame,mask,context,alpha,delay,specks,width:n*dx,height:m*dy}
+}
+function daylight(g,p){
+ if(!noon)noon=buildNoon()
+ const {frame,mask,context,alpha,delay,specks,width,height}=noon
+ g.globalAlpha=1
+ g.drawImage(frame,0,0)
+ if(p===1)return
+ for(let i=0;i<delay.length;i++)alpha.data[4*i+3]=Math.round(255*ease((p-delay[i])/.33))
+ context.putImageData(alpha,0,0)
+ g.save()
+ g.globalCompositeOperation='destination-in'
+ g.imageSmoothingEnabled=false
+ g.drawImage(mask,0,0,width,height)
+ g.restore()
+ const palette=['#004561','#086d89','#17375d','#126c74','#c05a16']
+ g.font='bold 7px "Courier New",monospace'
+ for(const {i,seed,x,y} of specks){
+  const amount=1-alpha.data[4*i+3]/255
+  if(amount<=0)continue
+  const r=random(i+Math.floor(p*19+seed)*3571)
+  glyph(g,'.:+*#%=@'[Math.floor(r*8)],x,y,palette[Math.floor(seed*281)%5],amount*(.45+.55*r))
  }
 }
 const lastFrame=new WeakMap()
