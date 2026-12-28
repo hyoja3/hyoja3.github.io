@@ -8,10 +8,10 @@ const glyph=(g,ch,x,y,ink,a=1)=>{
  g.fillStyle=ink;g.globalAlpha=a;g.fillText(ch,x,y)
 }
 
-// A travelling orbit. One orbit advances by a complete 36 m bridge span. All projected surfaces resolve to individual glyphs.
+// Each half orbit advances one pier, alternating between opposite sides of the road.
+const orbitSeconds=14,pierGap=27,pierX=4.25
 const W=76,H=50,dx=size/W,dy=size/H
-function camera(t){
- const turn=(t%16-3)*PI/8
+function camera(turn){
  const sa=cos(turn),ca=sin(turn)
  const lift=.425+.065*cos(2*turn+.6)
  const up=sin(lift),forward=cos(lift)
@@ -60,7 +60,7 @@ function bridge(dark,project,travel){
  const white=dark?'#d1e6f5':'#164b74'
  const road=['. : ',slate,.56],curb=['-=',blue,.9],stripe=['==',white,.94]
  const deck=['@#',white,.82],side=['+:',blue,.65],front=['#x',slate,.86]
- const offset=travel%36
+ const offset=travel%pierGap
  for(let j=-6;j<=7;j++){
   const z=4.5*j-offset%4.5
   block(-3.1,3.1,0,.01,z,z+4.5,road,road,road)
@@ -74,9 +74,10 @@ function bridge(dark,project,travel){
    block(r-.06,r+.06,.7,.81,z,z+4.5,curb,curb,side)
   }
  }
- const x=-4.25
+ const passed=Math.floor(travel/pierGap)
  for(let j=0;j<=1;j++){
-  const z=j*36-offset
+  const x=(passed+j)%2?pierX:-pierX
+  const z=j*pierGap-offset
   block(x-1.05,x+1.05,0,.27,z-1.75,z+1.75,deck,side,front)
   block(x-.8,x+.8,.27,4.05,z-1.4,z+1.4,deck,side,front)
   for(const dir of [-1,1]){
@@ -129,9 +130,11 @@ function vehicle(project,dark){
  return grid
 }
 function tracking(g,t,dark){
- const time=(t%16+13)%16
- const project=camera(t)
- const travel=time*2.25
+ const phase=((t%orbitSeconds)/orbitSeconds+13/16)%1
+ const turn=phase*2*PI
+ const project=camera(turn)
+ // Compensate for the camera sweeping with the car on one side and against it on the other.
+ const travel=2*pierGap*phase-pierX*sin(turn)
  const scene=bridge(dark,project,travel),car=vehicle(project,dark)
  let total=0,visible=0
  g.font='bold 9px "Courier New",monospace'

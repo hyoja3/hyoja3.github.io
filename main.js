@@ -1,4 +1,4 @@
-import {sketch} from './interests.js?v=52'
+import {sketch} from './interests.js?v=53'
 import {harbor} from './harbor.js?v=47'
 const $=s=>document.querySelector(s)
 const header=$('header'),menu=$('#menu'),themeButton=$('#theme')
