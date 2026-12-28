@@ -9,7 +9,7 @@ const glyph=(g,ch,x,y,ink,a=1)=>{
 }
 
 // Each half orbit advances one pier, alternating between opposite sides of the road.
-const orbitSeconds=14,pierGap=27,pierX=4.25
+const orbitSeconds=14,pierGap=27,pierX=4.25,pierHalfWidth=2.2
 const W=76,H=50,dx=size/W,dy=size/H
 function camera(turn){
  const sa=cos(turn),ca=sin(turn)
@@ -78,17 +78,18 @@ function bridge(dark,project,travel){
  for(let j=0;j<=1;j++){
   const x=(passed+j)%2?pierX:-pierX
   const z=j*pierGap-offset
-  block(x-1.05,x+1.05,0,.27,z-1.75,z+1.75,deck,side,front)
-  block(x-.8,x+.8,.27,4.05,z-1.4,z+1.4,deck,side,front)
+  const w=pierHalfWidth,base=w+.35,flare=w+.6,cap=w+.7
+  block(x-1.05,x+1.05,0,.27,z-base,z+base,deck,side,front)
+  block(x-.8,x+.8,.27,4.05,z-w,z+w,deck,side,front)
   for(const dir of [-1,1]){
-   for(const d of [-.84,0,.84]){
+   for(const d of [-1.5,-.75,0,.75,1.5]){
     const u=x+dir*.81
     block(u-.025,u+.025,.3,4,z+d-.055,z+d+.055,curb,['|',blue,.86],front)
    }
-   face(front,[x-.8,4.05,z+dir*1.4],[x+.8,4.05,z+dir*1.4],[x+1.02,4.8,z+dir*2],[x-1.02,4.8,z+dir*2])
-   face(side,[x+dir*.8,4.05,z-1.4],[x+dir*.8,4.05,z+1.4],[x+dir*1.02,4.8,z+2],[x+dir*1.02,4.8,z-2])
+   face(front,[x-.8,4.05,z+dir*w],[x+.8,4.05,z+dir*w],[x+1.02,4.8,z+dir*flare],[x-1.02,4.8,z+dir*flare])
+   face(side,[x+dir*.8,4.05,z-w],[x+dir*.8,4.05,z+w],[x+dir*1.02,4.8,z+flare],[x+dir*1.02,4.8,z-flare])
   }
-  block(x-1.11,x+1.11,4.8,5,z-2.1,z+2.1,deck,curb,front)
+  block(x-1.11,x+1.11,4.8,5,z-cap,z+cap,deck,curb,front)
  }
  return grid
 }
@@ -134,7 +135,7 @@ function tracking(g,t,dark){
  const turn=phase*2*PI
  const project=camera(turn)
  // Compensate for the camera sweeping with the car on one side and against it on the other.
- const travel=2*pierGap*phase-pierX*sin(turn)
+ const travel=2*pierGap*phase-(pierX-.45)*sin(turn)
  const scene=bridge(dark,project,travel),car=vehicle(project,dark)
  let total=0,visible=0
  g.font='bold 9px "Courier New",monospace'
