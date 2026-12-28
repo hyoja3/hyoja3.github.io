@@ -1,3 +1,4 @@
+import {sketch} from './interests.js?v=46'
 import {harbor} from './harbor.js?v=43'
 const $=s=>document.querySelector(s)
 const header=$('header'),menu=$('#menu'),themeButton=$('#theme')
@@ -29,27 +30,18 @@ function scrollState(){
 }
 addEventListener('scroll',scrollState,{passive:true})
 const miniatures=[...document.querySelectorAll('article canvas')]
-function sketch(c,k,t){
- const g=c.getContext('2d')
- if(c.width!==360)c.width=c.height=360
- g.clearRect(0,0,360,360)
- g.font='bold 17px monospace';g.textAlign='center'
- const cos=Math.cos,sin=Math.sin
- for(let i=0;i<36;i++)for(let j=0;j<18;j++){
-  let a=i*Math.PI/18,b=j*Math.PI/9,x,y,z
-  if(!k){x=cos(a)*sin(b);y=sin(a)*sin(b);z=cos(b)}
-  if(k===1){x=cos(a)*(.73+.35*cos(b));z=sin(a)*(.73+.35*cos(b));y=.35*sin(b)}
-  if(k===2){x=i/18-1;z=j/9-1;y=.35*sin(4*x+t)*cos(2*z+t)+.25*cos(4*z+t)}
-  let X=x*cos(t)-z*sin(t),Z=z*cos(t)+x*sin(t),Y=y*cos(.55)+Z*sin(.55)
-  let depth=Z*cos(.55)-y*sin(.55)
-  g.globalAlpha=Math.min(1,.57+depth*.44)
-  g.fillStyle=dark?(k===1?'#7ed7d2':'#ffb383'):(k===1?'#00777e':'#12649d')
-  g.fillText(depth>.38?'#':depth>0?'+':'.',180+X*141,184+Y*141)
- }
-}
+const startTimes=new WeakMap()
 function render(force=false){
  if(force||scrollY<$('#home').offsetHeight)scene.frame(elapsed,motion.matches)
- miniatures.forEach((c,k)=>{let r=c.getBoundingClientRect();if(force||r.bottom>0&&r.top<innerHeight)sketch(c,k,elapsed*.00028+.55)})
+ miniatures.forEach((c,k)=>{
+  const r=c.getBoundingClientRect()
+  const visible=r.bottom>0&&r.top<innerHeight&&!c.parentElement.classList.contains('await-entry')
+  if(!visible)startTimes.delete(c)
+  if(!force&&!visible)return
+  if(visible&&!startTimes.has(c))startTimes.set(c,elapsed)
+  const seconds=(elapsed-(startTimes.get(c)??elapsed))/1000
+  sketch(c,k,seconds,dark,motion.matches&&paused)
+ })
 }
 function draw(t){
  if(!paused)elapsed+=Math.min(t-last,90)
