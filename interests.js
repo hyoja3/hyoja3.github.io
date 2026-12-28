@@ -8,42 +8,110 @@ const glyph=(g,ch,x,y,ink,a=1)=>{
  g.fillStyle=ink;g.globalAlpha=a;g.fillText(ch,x,y)
 }
 
-// Project the same three cube faces for both directions of the pipeline.
-function cube(g,graphics,p,dark){
- const angle=.47+p*.61,tilt=.43+.095*sin(PI*p)
+// Two orthographic views share one moving point and one foreground column.
+function tracking(g,t,dark){
+ const ink=dark?'#ffb383':'#a64a19',line=dark?'#86accf':'#356887'
+ const focus=dark?'#86fff0':'#006972',hot=dark?'#fff1b2':'#8d3400'
+ const phase=(t%7)/7
+ const worldX=-155*cos(phase*2*PI)
+ const bounce=(phase*6)%1
+ const height=28+59*4*bounce*(1-bounce)
+ const columnZ=197
+ function view(row,yaw){
+  const base=half*row+153
+  const ca=cos(yaw),sa=sin(yaw)
+  const project=(x,z)=>[half+x*ca+z*sa,base+.21*(z*ca-x*sa)]
+  const [x,ground]=project(worldX,0),y=ground-height
+  const [post,foot]=project(0,columnZ)
+  const left=post-36,right=post+36
+  g.font='bold 23px "Courier New",monospace'
+  glyph(g,'CAM '+(row+1),54,base-128,line,.94)
+  for(const u of [15,417])for(const v of [base-105,base+43]){
+   glyph(g,'+',u,v,line,.7)
+  }
+  g.font='bold 14px "Courier New",monospace'
+  for(let i=-188;i<=188;i+=9){
+   const [u,v]=project(i,0)
+   glyph(g,'-',u,v+4,line,.48)
+  }
+  for(let i=-2;i<=2;i++){
+   const u=x+i*8
+   if(u<left||u>right)glyph(g,'=',u,ground+1,ink,.56-.0035*height)
+  }
+  // The path is drawn from earlier world positions, not extrapolated in screen space.
+  for(let i=1;i<=9;i++){
+   const prev=phase-i*.006
+   const b=prev*6-Math.floor(prev*6)
+   const [u,v]=project(-155*cos(prev*2*PI),0)
+   if(u<left||u>right)glyph(g,'.',u,v-28-236*b*(1-b),focus,1-i*.09)
+  }
+  // Clip each mark against the column before drawing the visible surface.
+  g.font='bold 12px "Courier New",monospace'
+  for(let j=-3;j<=3;j++)for(let i=-4;i<=4;i++){
+   const u=x+i*6,v=y+j*7
+   if(u>=left&&u<=right)continue
+   const r=(i*6)**2+(j*7)**2
+   if(r>24**2)continue
+   const lit=(.7*Math.sqrt(576-r)-3*i-4*j)/24
+   glyph(g,lit>.7?'@':lit>.35?'#':lit>.1?'x':'+',u,v,lit>.78?hot:ink,.74+.26*lit)
+  }
+  g.font='bold 15px "Courier New",monospace'
+  for(let i=0;i<8;i++)for(let j=0;j<13;j++){
+   const border=i===0||i===7
+   glyph(g,j===0||j===12?'=':border?'|':i<3?'#':':',post-31.5+i*9,foot-j*13,line,border?.96:i<3?.7:.44)
+  }
+  if(x<left||x>right){
+   g.font='bold 28px "Courier New",monospace'
+   for(const d of [-1,1]){
+    const u=x+d*33
+    if(u<left||u>right)glyph(g,d<0?'[':']',u,y,focus)
+   }
+  }
+ }
+ view(0,0);view(1,1.0)
+}
+
+// A single lattice rotates continuously. Losing a local cluster of samples
+// leaves the surrounding planes, edges and corners available to the mesh.
+function geometry(g,t,dark){
+ const angle=-.36+2*PI*(t%12)/12,tilt=.43+.055*sin(angle*2)
  const ca=cos(angle),sa=sin(angle),ct=cos(tilt),st=sin(tilt)
- const ink=graphics?(dark?'#7ed7d2':'#00777e'):(dark?'#ffb383':'#ac4914')
- const bright=graphics?(dark?'#bafff6':'#005e6e'):(dark?'#ffe4bd':'#8b3614')
- const N=18,scale=106
- const ramp='.:+x%#@'
- const light=[.96,.71,.46]
+ const ink=dark?'#7ed7d2':'#00777e',highlight=dark?'#cefffa':'#00485f'
+ const N=20,scale=108
+ const phase=t%6
+ const loss=ease((phase-.35)/.95)*ease((4.4-phase)/.9)
+ const mesh=ease((phase-1.84)/1.12)*ease((6-phase)/1.1)
+ const corner=t%12<6?1:-1
+ const faces=[
+  {normal:st,coords:(u,v)=>[u,-1,v]},
+  {normal:Math.abs(ca)*ct,coords:(u,v)=>[u,v,Math.sign(ca)]},
+  {normal:Math.abs(sa)*ct,coords:(u,v)=>[Math.sign(sa),v,u]}
+ ]
  g.font='bold 13px "Courier New",monospace'
- for(let face=0;face<3;face++){
+ for(const [face,{normal,coords}] of faces.entries()){
+  if(normal<.001)continue
+  const edgeOn=ease(normal/.33)
   for(let i=0;i<=N;i++)for(let j=0;j<=N;j++){
-   // Shared edges need only one character.
-   if(face!==0&&j===0||face===2&&i===N)continue
-   const u=2*i/N-1,v=2*j/N-1
-   const x=face===2?1:u,y=face===0?-1:v,z=face===0?v:face===1?1:u
+   const [x,y,z]=coords(i*2/N-1,j*2/N-1)
+   if(face&&j===0)continue
    const X=x*ca-z*sa,Z=x*sa+z*ca,Y=y*ct+Z*st
    const sx=half+scale*X,sy=half+scale*Y
-   const edge=i===0||i===N||j===0||j===N
-   const vertex=(i===0||i===N)&&(j===0||j===N)
-   const grid=i%6===0||j%6===0
+   const edge=!i||i===N||!j||j===N
+   const vertex=(!i||i===N)&&(!j||j===N)
+   const grid=i%5===0||j%5===0
+   const diagonal=(i+j)%5===0
    const sample=i%2===0&&j%2===0
+   const dist=Math.hypot(x-corner,y+.23,z-corner)
+   const intact=ease((dist-.87*loss+.19)/.19)
    const depth=(Z*ct-y*st+1.8)/3.6
-   const shade=light[face]+.12*depth-.08*(v+1)+.06*sin(3*u+p*4)
-   const solid=ramp[Math.max(0,Math.min(6,Math.floor(shade*7)))]
-   // The advancing front consists only of characters on the surface.
-   const progress=ease((p*1.45-sy/size+.02)/.46)
-   const fill=graphics?progress:1-progress
-   const front=4*progress*(1-progress)
-   const data=graphics?grid:sample
-   if(!data&&fill<=.01)continue
-   const alpha=data?(edge?.95:.38+.55*depth):0
-   const opacity=alpha+(Math.min(1,.21+.8*shade)-alpha)*fill
-   const mark=graphics?(i%6===0&&j%6===0?'+':edge?'#':':'):(vertex?'@':grid?'+':'.')
-   const ch=vertex?'@':front>.9?'+':fill>.5?solid:mark
-   glyph(g,ch,sx,sy,vertex||front>.85?bright:ink,Math.min(1,opacity+.36*front))
+   const point=(sample?(edge?1:.34+.57*depth):0)*intact
+   const wire=edge?1:grid?.93:diagonal?.72:0
+   const weight=point*(1-mesh)+wire*mesh*(.75+.25*intact)
+   if(weight<.01)continue
+   const ch=vertex?'@':edge?'#':mesh>.5?(grid?'+':'x'):(sample?'+':'.')
+   glyph(g,ch,sx,sy,vertex||edge?highlight:ink,weight*(edge?1:edgeOn))
+   // The missing patch is inferred, not another measured sample.
+   if(intact<1&&mesh>0&&wire)glyph(g,ch,sx,sy,dark?'#ffba80':'#a64a19',wire*(1-intact)*mesh*edgeOn)
   }
  }
 }
@@ -99,7 +167,6 @@ function harborCells(dark){
   const base=j>=38
   put(50+i,water-statue.length-2+j,ch,j<4?gold:base?blue:copper,ch==='#'?.63:1)
  }))
- vessel.forEach((line,j)=>[...line].forEach((ch,i)=>put(42+i,62+j,ch,j===0?'#ff564a':dark?'#ffedd0':'#134766')))
  const cells=[]
  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
   const i=y*cols+x,target=grid[i],seed=random(i+11)
@@ -110,7 +177,22 @@ function harborCells(dark){
  }
  return cells
 }
+// Once denoised, reuse the static ASCII layer while the moving glyphs advance.
+const backdrop=new Map()
 function denoise(g,p,dark){
+ if(p===1){
+  if(!backdrop.has(dark)){
+   const layer=document.createElement('canvas')
+   layer.width=layer.height=size
+   const ctx=layer.getContext('2d')
+   ctx.textAlign='center';ctx.textBaseline='middle'
+   paintCells(ctx,1,dark)
+   backdrop.set(dark,layer)
+  }
+  g.drawImage(backdrop.get(dark),0,0)
+ }else paintCells(g,p,dark)
+}
+function paintCells(g,p,dark){
  if(!scenes.has(dark))scenes.set(dark,harborCells(dark))
  const alphabet='.:+-=*%@'
  g.font='bold 7px "Courier New",monospace'
@@ -125,19 +207,42 @@ function denoise(g,p,dark){
   if(target&&mix>0)glyph(g,target.ch,x,y,target.color,mix*target.a)
  }
 }
+// The city stays in the same cells as the ferry and birds travel through it.
+function movement(g,t,p,dark){
+ const visible=ease((p-.52)/.42)
+ if(!visible)return
+ const x=half+159*cos(PI*Math.max(0,Math.min(1,(t-2)/6))),y=378+3*sin(PI*t)
+ const ink=dark?'#ffefd2':'#123e65'
+ g.font='bold 14px "Courier New",monospace'
+ vessel.forEach((line,j)=>[...line].forEach((ch,i)=>{
+  if(ch!==' ')glyph(g,ch,x+(i-5)*8,y+(j-1.5)*12,j===0?'#ff5447':ink,visible)
+ }))
+ for(let i=0;i<12;i++){
+  const u=x+42+7*i
+  if(u<size-5)glyph(g,i%3?'~':'-',u,y+19+2*sin(i+t*6),ink,visible*(1-i/12)*.85)
+ }
+ for(let i=0;i<3;i++){
+  const u=20+t*21-23*i,v=69+Math.sin(t+i)*9+i*12
+  if(u>8)glyph(g,sin(t*7+i)>.2?'\\/':'--',u,v,dark?'#d2e9fc':'#254c68',visible)
+ }
+}
 const lastFrame=new WeakMap()
 export function sketch(c,k,t,dark,still=false){
  if(c.width!==size||c.height!==size)c.width=c.height=size
- // Both halves retrace exactly the same glyphs, including the noise sequence.
- const phase=Math.round((t%9)*1000)
- const p=still?(k===2?1:.5):ease((Math.min(phase,9000-phase)-360)/3650)
+ const clock=still?[1.75,2.8,5][k]:t
  const prev=lastFrame.get(c)
- if(prev&&prev.p===p&&prev.dark===dark&&prev.k===k)return
- lastFrame.set(c,{p,dark,k})
+ if(prev&&prev.clock===clock&&prev.dark===dark&&prev.k===k)return
+ lastFrame.set(c,{clock,dark,k})
  const g=c.getContext('2d')
  g.clearRect(0,0,size,size)
  g.textAlign='center';g.textBaseline='middle'
- if(k===2)denoise(g,p,dark)
- else cube(g,k===1,p,dark)
+ if(k===0)tracking(g,clock,dark)
+ else if(k===1)geometry(g,clock,dark)
+ else{
+  const phase=clock%10
+  const p=ease((Math.min(phase,10-phase)-.18)/2.85)
+  denoise(g,p,dark)
+  movement(g,phase,p,dark)
+ }
  g.globalAlpha=1
 }
