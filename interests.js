@@ -8,105 +8,104 @@ const glyph=(g,ch,x,y,ink,a=1)=>{
  g.fillStyle=ink;g.globalAlpha=a;g.fillText(ch,x,y)
 }
 
-function polygon(g,pts,color,stroke,width=1){
- g.beginPath()
- for(const p of pts)g.lineTo(...p)
- g.closePath()
- if(color){g.fillStyle=color;g.fill()}
- if(stroke){g.strokeStyle=stroke;g.lineWidth=width;g.stroke()}
-}
-
-// Road coordinates in metres. The camera looks diagonally across the lane.
-function road(x,y,z){
- const k=450/(16+.8*x-.6*z)
- return [216+k*(.6*x+.8*z),38+k*(6.8-y)]
-}
+// A fixed roadside camera. Only the glyphs for the car and its tracking
+// window move. The road and the bridge share a stationary character grid.
+const car=[
+ '     ________',
+ '   /##%%%%%%%%\\',
+ '  /++|++\\++++++\\',
+ ' /+++|+++\\======\\__',
+ '|##########%%%%%%%%|',
+ '|/O\\####/O\\@======@|',
+ ' \\_/----\\_/--=====-'
+]
+const pier=[
+ '===========================',
+ '###xxxxxxxxxxxxxxxxxxxxx###',
+ '---------------------------',
+ '    \\##x+++++++++++++xx/',
+ '     \\##x===========xx/',
+ '      \\##x:::::::::xx/',
+ '       |##x:......::x|',
+ '       |##x:......::x|',
+ '       |##x:......::x|',
+ '       |##x:......::x|',
+ '       |##x:......::x|',
+ '       |##x:......::x|',
+ '       |##x:......::x|',
+ '       |##x:......::x|',
+ '       |##x:......::x|',
+ '       |##x:......::x|',
+ '       |##x:......::x|',
+ '       |##x:......::x|',
+ '      /##xx++++++++xxx\\',
+ '     [=================]'
+]
 function tracking(g,t,dark){
- const mark=dark?'#94b2cd':'#35648b'
- const track=dark?'#61f5cf':'#007259',predict=dark?'#ffb064':'#c45b12'
- const speed=3.5,travel=32
- const z=(t*speed+10)%travel-20
- // A gentle pan keeps the car in view when it emerges.
- const pan=62*(ease((z-.6)/6.3)+1-ease((z+20)/9))
- g.save()
- g.translate(-pan,0)
- const quad=(pts,color,stroke,width)=>polygon(g,pts.map(p=>road(...p)),color,stroke,width)
- const strip=(x,w,a,b,col)=>quad([[x,0,a],[x+w,0,a],[x+w,0,b],[x,0,b]],col)
- strip(-3.25,6.5,-24,11,dark?'#162438':'#cddfeb')
- for(const x of [-3.25,3.17]){
-  strip(x,.08,-24,11,mark)
-  for(let i=-24;i<=10;i+=2)strip(x,.14,i,i+.96,dark?'#e5ebf6':'#5283a9')
+ const edge=dark?'#89b1d4':'#296185',shadow=dark?'#466787':'#6292ab'
+ const amber=dark?'#ffcc66':'#b25c08',glass=dark?'#a2dcff':'#276599'
+ const center=194,dx=9.2,dy=15,top=48
+ const min=center-4*dx,max=center+6*dx
+ const speed=75,pass=(t+1.98)%(616/speed)
+ const x=speed*pass-81
+ const roadY=u=>144+.33*u
+ const y=roadY(x),scale=.8+x/1300
+ const w=131*scale,h=86*scale
+ g.font='bold 14px "Courier New",monospace'
+ for(let i=0;i<48;i++){
+  const u=4.5+i*9,r=roadY(u),d=51+.10*u
+  if(u>center-60&&u<center+77)continue
+  glyph(g,'-',u,r-d,edge,.8)
+  glyph(g,'=',u,r+d,edge,.77)
+  if(i%7<4)glyph(g,'-',u,r+d*.68,edge,.75)
+  if(i%5===0)glyph(g,'|',u,r-d-10,edge,.82)
+  if(i%2===0)glyph(g,'.',u,r-d-20,edge,.73)
+  if(i%3===0)glyph(g,':',u,r+d+12,shadow,.6)
  }
- for(let i=-24;i<11;i+=2.75)strip(-2,.105,i,i+1.4,dark?'#acbed4':'#fff')
- for(let i=-22;i<11;i+=2){
-  const [u,v]=road(3.65,0,i)
-  const [a,b]=road(3.65,.75,i)
-  g.strokeStyle=mark;g.lineWidth=3
-  g.beginPath();g.moveTo(u,v);g.lineTo(a,b);g.stroke()
+ const font=s=>'bold '+s+'px "Courier New",monospace'
+ const occluded=(u,v)=>{
+  const row=Math.round((v-top)/dy)
+  if(row<0||row>=pier.length)return false
+  const line=pier[row]
+  return u>center+(line.search(/\S/)-13.5)*dx&&u<center+(line.length-13.5)*dx
  }
- quad([[3.65,.52,-24],[3.65,.62,-24],[3.65,.62,11],[3.65,.52,11]],mark)
- // Model the body, cabin and wheels in the same frame as the road.
- const P=(x,y,d)=>road(x,y,z+d)
- const body=(pts,color,stroke,width)=>polygon(g,pts.map(p=>P(...p)),color,stroke,width)
- const glass='#17384c',rim='#ffe0ae',paint='#ff9954'
- body([[-1.04,.01,-2.1],[1,.01,-2.1],[1,.01,2.25],[-1.04,.01,2.25]],'#030c1b88')
- function wheel(x,d){
-  const disk=(r,color)=>{
-   const pts=[]
-   for(let j=0;j<20;j++){
-    const a=j*PI/10
-    pts.push([x,.365+r*sin(a),d+r*cos(a)])
-   }
-   body(pts,color)
+ g.font=font(11.6*scale)
+ car.forEach((row,j)=>[...row].forEach((ch,i)=>{
+  if(ch===' ')return
+  const u=x+(i-9.5)*6.9*scale,v=y+((j-3)*11+Math.min(i-5,6)*1.65)*scale
+  if(occluded(u,v))return
+  const color=ch==='@'?(dark?'#fff9d9':'#9a3412'):
+   ch==='O'?glass:ch==='+'?edge:ch==='%'||ch==='='?amber:ch==='#'?(dark?'#fa974b':'#bb4400'):glass
+  glyph(g,ch,u,v,color)
+ }))
+ g.font=font(15)
+ for(let i=-21;i<=26;i++)if(Math.abs(i)>13){
+  glyph(g,'=',center+i*dx,top,edge,.74)
+  glyph(g,i%2?'x':'+',center+i*dx,top+dy,shadow,.77)
+  glyph(g,'-',center+i*dx,top+dy*2,shadow)
+ }
+ pier.forEach((row,j)=>[...row].forEach((ch,i)=>{
+  if(ch===' ')return
+  const u=center+(i-13)*dx
+  glyph(g,ch,u,top+j*dy,ch==='#'||ch==='|'||ch==='='?edge:shadow,ch==='.'?.72:.94)
+ }))
+ // Estimate the hidden position from the last tracked centre and velocity.
+ const lost=(min+81)/speed
+ const hidden=pass>=lost&&pass<=(max+81)/speed
+ const tx=hidden?min+speed*(pass-lost):x,ty=roadY(tx)
+ const ink=hidden?(dark?'#ff9c4e':'#b14c00'):(dark?'#69ffce':'#007663')
+ const bw=w+13,bh=h+9
+ const nx=Math.ceil(bw/10),ny=Math.ceil(bh/15)
+ g.font=font(19)
+ for(const s of [-1,1]){
+  for(let i=0;i<=nx;i++){
+   if(hidden&&i%2&&i!==nx)continue
+   glyph(g,i===0||i===nx?'+':'-',tx+bw*(i/nx-.5),ty+s*bh/2,ink)
   }
-  disk(.385,'#081221');disk(.235,'#bccddb');disk(.14,'#405064')
-  const angle=z/.365
-  body([[x,.365,d],[x,.365+.215*sin(angle),d+.215*cos(angle)],[x,.365+.21*sin(angle+.7),d+.21*cos(angle+.7)]],'#f8faf7')
+  for(let j=1;j<ny;j++)if(!hidden||j%2===0)glyph(g,'|',tx+s*bw/2,ty+bh*(j/ny-.5),ink)
  }
- wheel(.81,1.36)
- body([[-.93,.31,-2.1],[-.93,.92,-2.1],[-.93,1.03,-1.58],[-.93,.92,1.08],[-.93,.79,2.1],[-.93,.29,2.1]],'#cd5d2c')
- body([[-.93,.34,-2.05],[-.93,.44,-2.05],[-.93,.46,2.1],[-.93,.35,2.1]],'#953c20')
- body([[-.93,.94,-1.7],[-.79,1.59,-1.16],[-.79,1.59,.33],[-.93,.92,1.08]],glass,paint,3)
- body([[-.93,.94,-.54],[-.79,1.59,-.54],[-.79,1.59,-.41],[-.93,.94,-.41]],paint)
- body([[-.79,1.59,.33],[.79,1.59,.33],[.93,.92,1.08],[-.93,.92,1.08]],'#34657b',rim,2)
- body([[-.43,1.56,.36],[-.16,1.56,.36],[.18,.96,1.04],[-.1,.96,1.04]],'#a4dfef77')
- body([[-.79,1.59,-1.16],[.79,1.59,-1.16],[.79,1.59,.33],[-.79,1.59,.33]],'#ffc187',rim,1.4)
- body([[-.93,.92,1.08],[.93,.92,1.08],[.93,.79,2.1],[-.93,.79,2.1]],paint,rim,1.5)
- body([[-.93,.79,2.1],[.93,.79,2.1],[.93,.29,2.1],[-.93,.29,2.1]],'#db7135')
- body([[-.46,.67,2.1],[.46,.67,2.1],[.32,.36,2.1],[-.32,.36,2.1]],glass)
- for(const x of [-.87,.49])body([[x,.75,2.1],[x+.38,.75,2.1],[x+.38,.54,2.1],[x,.54,2.1]],'#fffac5')
- wheel(-.96,-1.37);wheel(-.96,1.36)
-
- // The near pier occludes the vehicle, but not the estimated screen box.
- g.save();g.translate(111,0);g.scale(139/153,1);g.translate(-127,0)
- const light=dark?'#3d566d':'#8eafc7',side=dark?'#203247':'#61869e'
- polygon(g,[[127,61],[243,76],[243,350],[127,319]],side,mark,2)
- polygon(g,[[243,76],[280,63],[280,325],[243,350]],light,mark,2)
- polygon(g,[[127,61],[163,48],[280,63],[243,76]],light,mark,2)
- g.save()
- g.transform(1,.19,0,1,185,88)
- g.font='bold 18px "Courier New",monospace'
- for(let j=0;j<13;j++)glyph(g,j===11?'/////////':'| : : : |',0,j*19,mark,j===11?.92:.48)
- g.restore()
- g.restore()
- const entry=-4.2,exit=.95
- const hidden=z>=entry&&z<=exit
- // Continue the last velocity in world space, then project the prediction.
- const elapsedHidden=(z-entry)/speed
- const estimate=hidden?entry+speed*elapsedHidden:z
- const bounds=[]
- for(const x of [-.96,.96])for(const [h,d] of [[0,-2.1],[0,2.1],[1.6,-1.16],[1.6,.33]])bounds.push(road(x,h,estimate+d))
- const xs=bounds.map(p=>p[0]),ys=bounds.map(p=>p[1])
- const x0=Math.min(...xs)-6,y0=Math.min(...ys)-6
- g.save()
- g.strokeStyle=hidden?predict:track;g.lineWidth=4
- if(hidden)g.setLineDash([12,7])
- g.strokeRect(x0,y0,Math.max(...xs)+6-x0,Math.max(...ys)+6-y0)
- g.restore()
- g.restore()
 }
-// One surface, two representations. The point samples are fixed to the
-// rotating object, including on its back. Opaque facets hide the far side.
+
 const faces=[
  (u,v)=>[u,-1,v],(u,v)=>[u,1,v],
  (u,v)=>[u,v,1],(u,v)=>[u,v,-1],
@@ -114,75 +113,63 @@ const faces=[
 ]
 const samples=[]
 for(const [face,at] of faces.entries()){
- for(let i=0;i<17;i++)for(let j=0;j<17;j++){
-  const id=(face*17+i)*17+j
+ for(let i=0;i<13;i++)for(let j=0;j<13;j++){
+  const id=(face*13+i)*13+j
   const jitter=k=>(random(k)-.5)*.93
-  const p=at((i+.5+jitter(id+1))/8.5-1,(j+.5+jitter(id+2081))/8.5-1)
+  const p=at((i+.5+jitter(id+1))/6.5-1,(j+.5+jitter(id+2081))/6.5-1)
   samples.push({p,face,r:random(id+27)})
  }
 }
-const facets=[]
-for(const [face,at] of faces.entries()){
- for(let i=0;i<3;i++)for(let j=0;j<3;j++){
-  const a=at(i*2/3-1,j*2/3-1),b=at((i+1)*2/3-1,j*2/3-1)
-  const c=at((i+1)*2/3-1,(j+1)*2/3-1),d=at(i*2/3-1,(j+1)*2/3-1)
-  const pair=(i+j)%2?[[a,b,d],[b,c,d]]:[[a,b,c],[a,c,d]]
-  for(const pts of pair){
-   const center=[0,1,2].map(k=>pts.reduce((s,v)=>s+v[k],0)/3)
-   facets.push({pts,center,face,variation:random(facets.length+30)})
-  }
- }
-}
+// Sample a rotating cube at text-cell centres. The nearest face supplies
+// the character and its tone. No solid faces or drawn grid lines.
 function geometry(g,t,dark){
  const angle=2*PI*(t%16)/16-.62,tilt=.42+.09*cos(angle*2)
  const ca=cos(angle),sa=sin(angle),ct=cos(tilt),st=sin(tilt)
  const phase=t%8,corner=t%16<8?1:-1
- const loss=ease((phase-1.35)/.9)*ease((5.8-phase)/1.05)
+ const loss=ease((phase-1.35)/.9)*ease((5.95-phase)/1.15)
  const front=ease((phase-2.75)/1.85)*ease((8-phase)/1.65)
- const project=([x,y,z])=>{
+ const missing=(x,y,z)=>ease((.94*loss-Math.hypot(x-corner,y+.12,z-corner))/.14)
+ const fill=y=>ease((front*1.3-(1-y)*.5)/.3)
+ const scale=112
+ const ax=sa*ct,ay=-st,az=ca*ct
+ const normal=[-ay,ay,az,-az,ax,-ax]
+ const ink=dark?'#7cdcd6':'#007274',lit=dark?'#b1fff6':'#004661'
+ const dim=dark?'#468e9f':'#43869c',repair=dark?'#ffb383':'#a34816'
+ g.font='bold 15px "Courier New",monospace'
+ if(front<1)for(const {p:[x,y,z],face,r} of samples){
+  const f=normal[face]
+  const a=(1-missing(x,y,z))*(1-fill(y))
+  if(a<.02)continue
   const u=x*ca-z*sa,v=x*sa+z*ca
-  const depth=v*ct-y*st,k=103/(1-depth*.065)
-  return [half+k*u,half+k*(y*ct+v*st),depth]
+  const d=v*ct-y*st
+  const ch=r>.88?'+':r>.78?'o':'.'
+  glyph(g,ch,half+scale*u,half+scale*(y*ct+v*st),d>.91?lit:ink,a*(f>0?.48+.40*f+.12*r:.045))
  }
- const normal=[st,-st,ca*ct,-ca*ct,sa*ct,-sa*ct]
- const missing=([x,y,z])=>ease((.94*loss-Math.hypot(x-corner,y+.12,z-corner))/.14)
- const fill=p=>ease((front*1.3-(1-p[1])*.5)/.3)
- const ink=dark?'#91f5ea':'#006175'
- // Empty space between individual returns makes the point cloud transparent.
- for(const {p,face,r} of samples){
-  const [x,y,d]=project(p)
-  const a=(1-missing(p))*(1-fill(p))
-  if(a<.01)continue
-  const near=normal[face]>0
-  const power=near?.62+.24*normal[face]+.14*r:.11
-  g.fillStyle=near&&d>.95?(dark?'#e2fffa':'#003d54'):ink
-  g.globalAlpha=a*power
-  g.beginPath();g.arc(x,y,(near?1.8:1.1)+r*.85+.25*d,0,2*PI);g.fill()
- }
- g.globalAlpha=1
  if(!front)return
- for(const {pts,center,face,variation} of facets){
-  if(normal[face]<=0)continue
-  const mesh=fill(center)
-  if(!mesh)continue
-  const highlight=missing(center)
-  const side=[0,0,-sa,sa,ca,-ca][face]
-  const light=(face===0?71:43-14*side+5*normal[face])+variation*6-(dark?0:9)
-  const color=highlight>.4?'#f5a467':'hsl(174,49%,'+light+'%)'
-  g.globalAlpha=mesh
-  polygon(g,pts.map(project),color,color,1.5)
+ g.font='bold 16px "Courier New",monospace'
+ for(let row=-13;row<=13;row++)for(let col=-20;col<=20;col++){
+  const u=col*9.5/scale,v=row*14/scale
+  const bx=ca*u+sa*st*v,by=ct*v,bz=-sa*u+ca*st*v
+  const depth=Math.min(Math.abs(ax)<1e-6?Infinity:(Math.sign(ax)-bx)/ax,(-1-by)/ay,
+   Math.abs(az)<1e-6?Infinity:(Math.sign(az)-bz)/az)
+  const x=bx+depth*ax,y=by+depth*ay,z=bz+depth*az
+  if(Math.max(Math.abs(x),Math.abs(y),Math.abs(z))>1.00001)continue
+  const opacity=fill(y)
+  if(!opacity)continue
+  const top=y<-.99999,side=Math.abs(x)>.99999
+  const s=(side?z:x)+1,q=(top?z:y)+1
+  const a=s*1.5,b=q*1.5,da=a%1,db=b%1
+  const diagonal=(Math.floor(a)+Math.floor(b))%2?da+db-1:da-db
+  const edge=Math.min(s,q,2-s,2-q)<.055
+  const seam=Math.min(da,db,1-da,1-db)<.065||Math.abs(diagonal)<.075
+  const shade=top?1:side?.51-.32*ca*Math.sign(x):.51+.32*sa*Math.sign(z)
+  const bright=shade>.9,medium=shade>.49
+  const ch=edge?'@':seam?'+':bright?(diagonal>0?'#':'%'):medium?(diagonal>0?'%':'x'):(diagonal>0?'x':':')
+  const patch=missing(x,y,z)
+  const px=half+col*9.5,py=half+row*14
+  glyph(g,ch,px,py,edge||bright?lit:medium?ink:dim,opacity*(edge||bright?1:medium?.9:.78))
+  if(patch>0)glyph(g,ch,px,py,repair,opacity*patch)
  }
- for(const {pts,center,face} of facets){
-  if(normal[face]<=0||fill(center)===0)continue
-  const xy=pts.map(project)
-  g.globalAlpha=fill(center)
-  polygon(g,xy,null,dark?'#0b343eaa':'#06445fa8',1.5)
-  g.fillStyle=dark?'#ddfff8':'#cafff9'
-  for(const [x,y] of xy){
-   g.beginPath();g.arc(x,y,2.6,0,2*PI);g.fill()
-  }
- }
- g.globalAlpha=1
 }
 
 // Recompose the hero on a square grid, sharing its original copper, moon and ferry art.
