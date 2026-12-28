@@ -1,5 +1,5 @@
-import {sketch} from './interests.js?v=56'
-import {harbor} from './harbor.js?v=56'
+import {sketch} from './interests.js?v=57'
+import {harbor} from './harbor.js?v=57'
 const $=s=>document.querySelector(s)
 const header=$('header'),menu=$('#menu'),themeButton=$('#theme')
 const sections=[...document.querySelectorAll('main>section')]
