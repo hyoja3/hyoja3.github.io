@@ -8,101 +8,158 @@ const glyph=(g,ch,x,y,ink,a=1)=>{
  g.fillStyle=ink;g.globalAlpha=a;g.fillText(ch,x,y)
 }
 
-// A fixed roadside camera. Only the glyphs for the car and its tracking
-// window move. The road and the bridge share a stationary character grid.
-const car=[
- '     ________',
- '   /##%%%%%%%%\\',
- '  /++|++\\++++++\\',
- ' /+++|+++\\======\\__',
- '|##########%%%%%%%%|',
- '|/O\\####/O\\@======@|',
- ' \\_/----\\_/--=====-'
-]
-const pier=[
- '===========================',
- '###xxxxxxxxxxxxxxxxxxxxx###',
- '---------------------------',
- '    \\##x+++++++++++++xx/',
- '     \\##x===========xx/',
- '      \\##x:::::::::xx/',
- '       |##x:......::x|',
- '       |##x:......::x|',
- '       |##x:......::x|',
- '       |##x:......::x|',
- '       |##x:......::x|',
- '       |##x:......::x|',
- '       |##x:......::x|',
- '       |##x:......::x|',
- '       |##x:......::x|',
- '       |##x:......::x|',
- '       |##x:......::x|',
- '       |##x:......::x|',
- '      /##xx++++++++xxx\\',
- '     [=================]'
-]
-function tracking(g,t,dark){
- const edge=dark?'#89b1d4':'#296185',shadow=dark?'#466787':'#6292ab'
- const amber=dark?'#ffcc66':'#b25c08',glass=dark?'#a2dcff':'#276599'
- const center=194,dx=9.2,dy=15,top=48
- const min=center-4*dx,max=center+6*dx
- const speed=75,pass=(t+1.98)%(616/speed)
- const x=speed*pass-81
- const roadY=u=>144+.33*u
- const y=roadY(x),scale=.8+x/1300
- const w=131*scale,h=86*scale
- g.font='bold 14px "Courier New",monospace'
- for(let i=0;i<48;i++){
-  const u=4.5+i*9,r=roadY(u),d=51+.10*u
-  if(u>center-60&&u<center+77)continue
-  glyph(g,'-',u,r-d,edge,.8)
-  glyph(g,'=',u,r+d,edge,.77)
-  if(i%7<4)glyph(g,'-',u,r+d*.68,edge,.75)
-  if(i%5===0)glyph(g,'|',u,r-d-10,edge,.82)
-  if(i%2===0)glyph(g,'.',u,r-d-20,edge,.73)
-  if(i%3===0)glyph(g,':',u,r+d+12,shadow,.6)
+// A travelling orbit. One orbit advances by a complete 36 m bridge span. All projected surfaces resolve to individual glyphs.
+const W=76,H=50,dx=size/W,dy=size/H
+function camera(t){
+ const turn=(t%16-3)*PI/8
+ const sa=cos(turn),ca=sin(turn)
+ const lift=.425+.065*cos(2*turn+.6)
+ const up=sin(lift),forward=cos(lift)
+ const offset=.91*sin(2*turn)
+ function project(x,y,z){
+  const along=x*sa-z*ca,h=y-.88
+  const depth=12.7+along*forward-h*up
+  const k=508/Math.max(1,depth)
+  return [(half+k*(x*ca+z*sa+offset))/dx-.5,(half-k*(along*up+h*forward))/dy-.5,k]
  }
- const font=s=>'bold '+s+'px "Courier New",monospace'
- const occluded=(u,v)=>{
-  const row=Math.round((v-top)/dy)
-  if(row<0||row>=pier.length)return false
-  const line=pier[row]
-  return u>center+(line.search(/\S/)-13.5)*dx&&u<center+(line.length-13.5)*dx
- }
- g.font=font(11.6*scale)
- car.forEach((row,j)=>[...row].forEach((ch,i)=>{
-  if(ch===' ')return
-  const u=x+(i-9.5)*6.9*scale,v=y+((j-3)*11+Math.min(i-5,6)*1.65)*scale
-  if(occluded(u,v))return
-  const color=ch==='@'?(dark?'#fff9d9':'#9a3412'):
-   ch==='O'?glass:ch==='+'?edge:ch==='%'||ch==='='?amber:ch==='#'?(dark?'#fa974b':'#bb4400'):glass
-  glyph(g,ch,u,v,color)
- }))
- g.font=font(15)
- for(let i=-21;i<=26;i++)if(Math.abs(i)>13){
-  glyph(g,'=',center+i*dx,top,edge,.74)
-  glyph(g,i%2?'x':'+',center+i*dx,top+dy,shadow,.77)
-  glyph(g,'-',center+i*dx,top+dy*2,shadow)
- }
- pier.forEach((row,j)=>[...row].forEach((ch,i)=>{
-  if(ch===' ')return
-  const u=center+(i-13)*dx
-  glyph(g,ch,u,top+j*dy,ch==='#'||ch==='|'||ch==='='?edge:shadow,ch==='.'?.72:.94)
- }))
- // Estimate the hidden position from the last tracked centre and velocity.
- const lost=(min+81)/speed
- const hidden=pass>=lost&&pass<=(max+81)/speed
- const tx=hidden?min+speed*(pass-lost):x,ty=roadY(tx)
- const ink=hidden?(dark?'#ff9c4e':'#b14c00'):(dark?'#69ffce':'#007663')
- const bw=w+13,bh=h+9
- const nx=Math.ceil(bw/10),ny=Math.ceil(bh/15)
- g.font=font(19)
- for(const s of [-1,1]){
-  for(let i=0;i<=nx;i++){
-   if(hidden&&i%2&&i!==nx)continue
-   glyph(g,i===0||i===nx?'+':'-',tx+bw*(i/nx-.5),ty+s*bh/2,ink)
+ return project
+}
+function raster(project){
+ const depth=new Float32Array(W*H),ink=new Array(W*H)
+ function triangle(a,b,c,tone){
+  const x0=Math.max(0,Math.ceil(Math.min(a[0],b[0],c[0])))
+  const x1=Math.min(W-1,Math.floor(Math.max(a[0],b[0],c[0])))
+  const y0=Math.max(0,Math.ceil(Math.min(a[1],b[1],c[1])))
+  const y1=Math.min(H-1,Math.floor(Math.max(a[1],b[1],c[1])))
+  const X=b[0]-a[0],Y=b[1]-a[1],U=c[0]-a[0],V=c[1]-a[1],det=X*V-Y*U
+  if(Math.abs(det)<.0001)return
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+   const u=((x-a[0])*V-(y-a[1])*U)/det,v=((y-a[1])*X-(x-a[0])*Y)/det
+   if(u<-.0001||v<-.0001||u+v>1.0001)continue
+   const d=a[2]+u*(b[2]-a[2])+v*(c[2]-a[2]),i=x+y*W
+   if(d>=depth[i]-.0001){depth[i]=d;ink[i]=tone}
   }
-  for(let j=1;j<ny;j++)if(!hidden||j%2===0)glyph(g,'|',tx+s*bw/2,ty+bh*(j/ny-.5),ink)
+ }
+ function face(tone,...pts){
+  const p=pts.map(q=>project(...q))
+  if(p.every(q=>q[2]>180))return
+  for(let i=2;i<p.length;i++)triangle(p[0],p[i-1],p[i],tone)
+ }
+ function block(x,X,y,Y,z,Z,top,side,front){
+  face(top,[x,Y,z],[X,Y,z],[X,Y,Z],[x,Y,Z])
+  face(side,[X,y,z],[X,Y,z],[X,Y,Z],[X,y,Z])
+  face(front,[x,y,z],[x,Y,z],[X,Y,z],[X,y,z])
+  face(side,[x,y,z],[x,Y,z],[x,Y,Z],[x,y,Z])
+  face(front,[x,y,Z],[x,Y,Z],[X,Y,Z],[X,y,Z])
+ }
+ return {depth,ink,face,block}
+}
+function bridge(dark,project,travel){
+ const grid=raster(project),{block,face}=grid
+ const blue=dark?'#91b8df':'#34658d',slate=dark?'#577594':'#648bad'
+ const white=dark?'#d1e6f5':'#164b74'
+ const road=['. : ',slate,.56],curb=['-=',blue,.9],stripe=['==',white,.94]
+ const deck=['@#',white,.82],side=['+:',blue,.65],front=['#x',slate,.86]
+ const offset=travel%36
+ for(let j=-6;j<=7;j++){
+  const z=4.5*j-offset%4.5
+  block(-3.1,3.1,0,.01,z,z+4.5,road,road,road)
+  for(const sign of [-1,1]){
+   const x=sign*3.1
+   block(x-.1,x+.1,.02,.2,z,z+4.5,curb,side,side)
+   const m=sign*1.86
+   block(m-.07,m+.07,.02,.04,z,z+2.32,stripe,stripe,stripe)
+   const r=sign*3.32
+   block(r-.055,r+.055,.04,.8,z,z+.12,curb,['|',blue,.9],side)
+   block(r-.06,r+.06,.7,.81,z,z+4.5,curb,curb,side)
+  }
+ }
+ const x=-4.25
+ for(let j=0;j<=1;j++){
+  const z=j*36-offset
+  block(x-1.05,x+1.05,0,.27,z-1.75,z+1.75,deck,side,front)
+  block(x-.8,x+.8,.27,4.05,z-1.4,z+1.4,deck,side,front)
+  for(const dir of [-1,1]){
+   for(const d of [-.84,0,.84]){
+    const u=x+dir*.81
+    block(u-.025,u+.025,.3,4,z+d-.055,z+d+.055,curb,['|',blue,.86],front)
+   }
+   face(front,[x-.8,4.05,z+dir*1.4],[x+.8,4.05,z+dir*1.4],[x+1.02,4.8,z+dir*2],[x-1.02,4.8,z+dir*2])
+   face(side,[x+dir*.8,4.05,z-1.4],[x+dir*.8,4.05,z+1.4],[x+dir*1.02,4.8,z+2],[x+dir*1.02,4.8,z-2])
+  }
+  block(x-1.11,x+1.11,4.8,5,z-2.1,z+2.1,deck,curb,front)
+ }
+ return grid
+}
+function vehicle(project,dark){
+ const z=0
+ const grid=raster(project),{block,face}=grid
+ const roof=['@#',dark?'#ffebbc':'#b05208',1],paint=['%#',dark?'#ffb14f':'#dc6309',1]
+ const side=['x%',dark?'#ff8e44':'#ab390a',1],glass=['+=',dark?'#89cee7':'#196189',1]
+ const tire=['#',dark?'#627998':'#35516d',.84],rim=['@',dark?'#e3f4ff':'#073558',1]
+ const lamp=['@',dark?'#fffbcc':'#97300a',1]
+ block(-1.05,1.05,.05,.06,z-2.15,z+2.12,[':',dark?'#233c55':'#91b9d2',.54],side,side)
+ block(-.95,.95,.32,.91,z-2.1,z+2.1,paint,side,paint)
+ block(-.96,.96,.36,.48,z-2.08,z+2.12,side,side,tire)
+ // Cabin, angled windshield, pillars and hood.
+ face(roof,[-.8,1.67,z-1.24],[.8,1.67,z-1.24],[.8,1.67,z+.24],[-.8,1.67,z+.24])
+ face(glass,[-.8,1.67,z+.24],[.8,1.67,z+.24],[.94,.91,z+1.13],[-.94,.91,z+1.13])
+ face(glass,[-.8,1.67,z-1.24],[.8,1.67,z-1.24],[.94,.91,z-1.82],[-.94,.91,z-1.82])
+ for(const sign of [-1,1]){
+ const left=.95*sign,upper=.8*sign
+ face(glass,[left,.91,z-1.82],[upper,1.67,z-1.24],[upper,1.67,z+.24],[left,.91,z+1.13])
+ for(const [a,b] of [[-1.82,-1.24],[-.54,-.54],[1.04,.18]]){
+  face(paint,[left*1.012,.91,z+a],[upper*1.012,1.68,z+b],[upper*1.012,1.68,z+b+.13],[left*1.012,.91,z+a+.13])
+ }
+ }
+ const red=['@','#ff5353',1]
+ for(const s of [-1,1]){
+  block(s*.64-.21,s*.64+.21,.58,.89,z-2.15,z-2.1,red,red,red)
+  block(s*.67-.2,s*.67+.2,.57,.88,z+2.1,z+2.14,lamp,lamp,lamp)
+  for(const axle of [-1.36,1.36]){
+   for(const [r,offset,color] of [[.39,1,tire],[.2,1.02,rim]]){
+    const pts=[]
+    for(let i=0;i<16;i++)pts.push([s*offset,.39+r*sin(i*PI/8),z+axle+r*cos(i*PI/8)])
+    face(color,...pts)
+    if(r>.3)block(Math.min(s*.78,s*.98),Math.max(s*.78,s*.98),0,.33,axle-.27,axle+.27,tire,tire,tire)
+   }
+  }
+ }
+ block(-.37,.37,.48,.75,z+2.1,z+2.16,tire,tire,['=',dark?'#84a1ba':'#255778',1])
+ return grid
+}
+function tracking(g,t,dark){
+ const time=(t%16+13)%16
+ const project=camera(t)
+ const travel=time*2.25
+ const scene=bridge(dark,project,travel),car=vehicle(project,dark)
+ let total=0,visible=0
+ g.font='bold 9px "Courier New",monospace'
+ for(let i=0;i<W*H;i++){
+  const near=car.depth[i]>scene.depth[i]
+  if(car.depth[i]){total++;if(near)visible++}
+  const cell=near?car.ink[i]:scene.ink[i]
+  if(!cell)continue
+  const [chars,color,alpha]=cell
+  const ch=chars[(i*37+Math.floor(i/W)*13)%chars.length]
+  const visibility=near?1:ease((scene.depth[i]-14)/8)
+  if(visibility&&ch!==' ')glyph(g,ch,(i%W+.5)*dx,(Math.floor(i/W)+.5)*dy,color,alpha*visibility)
+ }
+ const hidden=total>0&&visible/total<.53
+ const ink=hidden?(dark?'#ffaf59':'#b14903'):(dark?'#68ffcf':'#007864')
+ // Project the predicted 3D envelope even while its samples are occluded.
+ const box=[]
+ for(const x of [-1,1])for(const [h,d] of [[0,-2.1],[0,2.1],[1.67,-1.24],[1.67,.24]])box.push(project(x,h,d))
+ const xs=box.map(p=>(p[0]+.5)*dx),ys=box.map(p=>(p[1]+.5)*dy)
+ const left=Math.min(...xs)-6,top=Math.min(...ys)-6
+ const width=Math.max(...xs)+6-left,height=Math.max(...ys)+6-top
+ const nx=Math.ceil(width/8),ny=Math.ceil(height/12)
+ g.font='bold 15px "Courier New",monospace'
+ for(const side of [0,1]){
+  for(let i=0;i<=nx;i++)if(!hidden||i%2===0||i===nx)
+   glyph(g,i===0||i===nx?'+':'-',left+width*i/nx,top+side*height,ink)
+  for(let j=1;j<ny;j++)if(!hidden||j%2===0)
+   glyph(g,'|',left+side*width,top+height*j/ny,ink)
  }
 }
 
@@ -111,64 +168,62 @@ const faces=[
  (u,v)=>[u,v,1],(u,v)=>[u,v,-1],
  (u,v)=>[1,v,u],(u,v)=>[-1,v,u]
 ]
+// Every point has one permanent address on a face. It slides into its mesh
+// location and goes through a sequence of ASCII glyphs without switching grids.
 const samples=[]
+const N=16
 for(const [face,at] of faces.entries()){
- for(let i=0;i<13;i++)for(let j=0;j<13;j++){
-  const id=(face*13+i)*13+j
-  const jitter=k=>(random(k)-.5)*.93
-  const p=at((i+.5+jitter(id+1))/6.5-1,(j+.5+jitter(id+2081))/6.5-1)
-  samples.push({p,face,r:random(id+27)})
+ for(let i=0;i<N;i++)for(let j=0;j<N;j++){
+  const id=(face*N+i)*N+j
+  const u=(2*i+1)/N-1,v=(2*j+1)/N-1
+  const target=at(u,v)
+  const point=at(u+(random(id+37)-.5)*1.92/N,v+(random(id+2090)-.5)*1.92/N)
+  const seam=i%5===0||j%5===0
+  const diagonal=(i+j)%5===0
+  samples.push({point,target,face,i,j,seam,diagonal,seed:random(id+102)})
  }
 }
-// Sample a rotating cube at text-cell centres. The nearest face supplies
-// the character and its tone. No solid faces or drawn grid lines.
 function geometry(g,t,dark){
- const angle=2*PI*(t%16)/16-.62,tilt=.42+.09*cos(angle*2)
- const ca=cos(angle),sa=sin(angle),ct=cos(tilt),st=sin(tilt)
+ const turn=2*PI*(t%16)/16-.62,tilt=.46+.065*cos(turn*2)
+ const ca=cos(turn),sa=sin(turn),st=sin(tilt),ct=cos(tilt)
  const phase=t%8,corner=t%16<8?1:-1
- const loss=ease((phase-1.35)/.9)*ease((5.95-phase)/1.15)
- const front=ease((phase-2.75)/1.85)*ease((8-phase)/1.65)
- const missing=(x,y,z)=>ease((.94*loss-Math.hypot(x-corner,y+.12,z-corner))/.14)
- const fill=y=>ease((front*1.3-(1-y)*.5)/.3)
- const scale=112
- const ax=sa*ct,ay=-st,az=ca*ct
- const normal=[-ay,ay,az,-az,ax,-ax]
- const ink=dark?'#7cdcd6':'#007274',lit=dark?'#b1fff6':'#004661'
- const dim=dark?'#468e9f':'#43869c',repair=dark?'#ffb383':'#a34816'
- g.font='bold 15px "Courier New",monospace'
- if(front<1)for(const {p:[x,y,z],face,r} of samples){
-  const f=normal[face]
-  const a=(1-missing(x,y,z))*(1-fill(y))
-  if(a<.02)continue
-  const u=x*ca-z*sa,v=x*sa+z*ca
-  const d=v*ct-y*st
-  const ch=r>.88?'+':r>.78?'o':'.'
-  glyph(g,ch,half+scale*u,half+scale*(y*ct+v*st),d>.91?lit:ink,a*(f>0?.48+.40*f+.12*r:.045))
- }
- if(!front)return
+ const loss=ease((phase-1.05)/.98)*ease((6.08-phase)/1.25)
+ const surface=ease((phase-2.1)/2.65)*ease((8-phase)/1.98)
+ const normals=[st,-st,ca*ct,-ca*ct,sa*ct,-sa*ct]
+ const ink=dark?'#79d6d2':'#007985',lit=dark?'#b1fff6':'#034e62'
+ const dim=dark?'#5597a8':'#3b849b',repair=dark?'#ffb383':'#a34816'
+ // Keep material and glyph identity stable while each face turns.
+ const colors=[lit,dim,ink,ink,dim,dim]
+ const scale=110
  g.font='bold 16px "Courier New",monospace'
- for(let row=-13;row<=13;row++)for(let col=-20;col<=20;col++){
-  const u=col*9.5/scale,v=row*14/scale
-  const bx=ca*u+sa*st*v,by=ct*v,bz=-sa*u+ca*st*v
-  const depth=Math.min(Math.abs(ax)<1e-6?Infinity:(Math.sign(ax)-bx)/ax,(-1-by)/ay,
-   Math.abs(az)<1e-6?Infinity:(Math.sign(az)-bz)/az)
-  const x=bx+depth*ax,y=by+depth*ay,z=bz+depth*az
-  if(Math.max(Math.abs(x),Math.abs(y),Math.abs(z))>1.00001)continue
-  const opacity=fill(y)
-  if(!opacity)continue
-  const top=y<-.99999,side=Math.abs(x)>.99999
-  const s=(side?z:x)+1,q=(top?z:y)+1
-  const a=s*1.5,b=q*1.5,da=a%1,db=b%1
-  const diagonal=(Math.floor(a)+Math.floor(b))%2?da+db-1:da-db
-  const edge=Math.min(s,q,2-s,2-q)<.055
-  const seam=Math.min(da,db,1-da,1-db)<.065||Math.abs(diagonal)<.075
-  const shade=top?1:side?.51-.32*ca*Math.sign(x):.51+.32*sa*Math.sign(z)
-  const bright=shade>.9,medium=shade>.49
-  const ch=edge?'@':seam?'+':bright?(diagonal>0?'#':'%'):medium?(diagonal>0?'%':'x'):(diagonal>0?'x':':')
-  const patch=missing(x,y,z)
-  const px=half+col*9.5,py=half+row*14
-  glyph(g,ch,px,py,edge||bright?lit:medium?ink:dim,opacity*(edge||bright?1:medium?.9:.78))
-  if(patch>0)glyph(g,ch,px,py,repair,opacity*patch)
+ for(const {point,target,face,i,j,seam,diagonal,seed} of samples){
+  const [X,Y,Z]=target,n=normals[face]
+  const local=ease((surface-.24*(1-Y)-.12*seed)/.40)
+  const f=ease((n+.03)/.34)
+  const missing=ease((loss*.92-Math.hypot(X-corner,Y+.12,Z-corner))/.21)
+  const x=point[0]+(X-point[0])*local
+  const y=point[1]+(Y-point[1])*local
+  const z=point[2]+(Z-point[2])*local
+  const depth=x*sa+z*ca
+  const px=half+scale*(x*ca-z*sa),py=half+scale*(y*ct+depth*st)
+  // Fade alternate rows as they turn edge-on to avoid overprinting.
+  const spacing=face<2 ? ((i+j)%2 ? .13 : 1) : (i%2 ? ease((n-.22)/.55) : 1)
+  const shade=face===0?1:.53+.32*(face<4?sa*Z:-ca*X)
+  const pointAlpha=(.055+.83*f)*(.72+.28*seed)*(1-missing)
+  const meshAlpha=f*spacing*(.68+.32*shade)
+  const opacity=pointAlpha*(1-local)+meshAlpha*local
+  if(opacity<.01)continue
+  const ramp=(seed>.88?'+':seed>.79?'o':'.')+':+x'+(seam?'@':diagonal?'#':face===0?'%':face<4?'x':'+')
+  const step=local*4,index=Math.floor(step),blend=ease(step-index)
+  const color=colors[face]
+  const mark=(ch,alpha)=>{
+   if(alpha<.006)return
+   const tint=missing*local
+   glyph(g,ch,px,py,color,alpha*(1-tint))
+   if(tint)glyph(g,ch,px,py,repair,alpha*tint)
+  }
+  mark(ramp[index],opacity*(1-blend))
+  if(blend)mark(ramp[index+1],opacity*blend)
  }
 }
 
@@ -248,6 +303,17 @@ function generation(g,t,dark){
    const delay=.43*random(i+9)+.19*region+(target?.a>.8?0:.1)
    cells.push({target,seed,delay,i,x:(x+.5)*size/cols,y:(y+.5)*size/rows})
   }
+  // Give every ferry glyph its own denoising threshold, including the light.
+  // Keep the larger spacing of the original boat without a group fade.
+  g.font='bold 14px "Courier New",monospace'
+  const advance=g.measureText('M').width
+  vessel.forEach((line,j)=>[...line].forEach((ch,k)=>{
+   if(ch===' ')return
+   const i=cols*rows+j*32+k,seed=random(i+730)
+   const color=j===0?'#ff5447':dark?'#ffefd2':'#123e65'
+   cells.push({target:{ch,color,a:1},seed,delay:.08+.56*random(i+9),
+    i,x:174+(k-(line.length-1)/2)*advance,y:360+j*12})
+  }))
   cache.set(dark,cells)
  }
  const p=ease((Math.min(t,12-t)-.25)/3.65)
@@ -256,15 +322,21 @@ function generation(g,t,dark){
  g.font='bold 7px "Courier New",monospace'
  for(const {target,seed,delay,i,x,y} of cache.get(dark)){
   const done=ease((p-delay)/.28)
-  if(done<1){
+  if(i>=cols*rows){
+   const phase=14*p+seed,base=Math.floor(phase),mix=ease(phase-base)
+   const ink=palette[Math.floor(random(i+197)*4)]
+   g.font='bold '+(7+7*done)+'px "Courier New",monospace'
+   if(done<1)for(const b of [0,1]){
+    const n=random(i+(base+b)*3571)
+    glyph(g,chars[Math.floor(n*8)],x,y,ink,(1-done)*(.33+.65*n)*(b?mix:1-mix))
+   }
+  }else if(done<1){
    const n=random(i+Math.floor(p*20+seed)*3571)
    const ink=target&&p>delay*.72?target.color:palette[Math.floor(random(i+197)*4)]
    glyph(g,chars[Math.floor(n*8)],x,y,ink,(1-done)*(.33+.65*n))
   }
   if(target&&done>0)glyph(g,target.ch,x,y,target.color,done*target.a)
  }
- g.font='bold 14px "Courier New",monospace'
- vessel.forEach((line,j)=>glyph(g,line,174,360+j*12,j===0?'#ff5447':dark?'#ffefd2':'#123e65',ease((p-.64)/.31)))
 }
 const lastFrame=new WeakMap()
 export function sketch(c,k,t,dark,still=false){
