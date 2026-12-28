@@ -342,7 +342,7 @@ export function harbor(canvas,night=true){
  }
  // Layer the colors by solar height, with the deepest reds near the horizon.
  // The five sky samples run from the zenith down to the waterline.
- const midnight=[[3,7,19],[5,13,31],[9,21,47],[16,34,65],[29,49,78],[14,31,56],[8,15,25]]
+ const midnight=[[2,5,9],[3,9,15],[5,15,24],[9,25,38],[16,37,54],[14,31,56],[8,15,25]]
  const skies=[
   [-.10,[[68,15,42],[115,18,40],[171,23,33],[210,35,21],[246,62,23],[115,33,48],[34,33,55]]],
   [0,   [[87,24,61],[147,30,51],[197,35,37],[239,47,26],[255,98,37],[139,48,54],[40,40,64]]],
