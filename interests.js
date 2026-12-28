@@ -8,122 +8,181 @@ const glyph=(g,ch,x,y,ink,a=1)=>{
  g.fillStyle=ink;g.globalAlpha=a;g.fillText(ch,x,y)
 }
 
-const car=[
- '   ____   ',
- ' _/|__\\__ ',
- '/_o____o_>'
-]
-function tracking(g,t,dark){
- const ink=dark?'#ffbb85':'#a64a19',line=dark?'#91b1d1':'#356887'
- const track=dark?'#69dfd0':'#007768',predict=dark?'#ffae68':'#a54b08'
- const speed=66,period=(size+144)/speed
- const time=(t+144/speed)%period
- const x=-72+time*speed
- const left=half-80,right=half+80,threshold=29
- const lostAt=(left+threshold+72)/speed
- const hidden=time>=lostAt&&time<=(right-threshold+72)/speed
- // Extrapolate from the last visible position at constant velocity.
- const estimate=hidden?left+threshold+(time-lostAt)*speed:x
- const box=hidden?predict:track
- g.font='bold 22px "Courier New",monospace'
- for(let i=0;i<32;i++){
-  glyph(g,'_',7+i*13.5,254,line,.76)
-  if(i%5<3)glyph(g,'-',7+i*13.5,318,line,.58)
- }
- // The pillar covers the car but never the tracking overlay.
- g.save()
- g.beginPath();g.rect(0,0,left,size);g.rect(right,0,size-right,size);g.clip()
- g.font='bold 21px "Courier New",monospace'
- car.forEach((row,i)=>glyph(g,row,x,210+i*21,ink))
- g.restore()
- g.font='bold 22px "Courier New",monospace'
- for(let j=0;j<12;j++){
-  const y=66+j*20
-  const row=j===0||j===11?'+============+':j===1||j===10?' +----------+ ':' | //    // | '
-  glyph(g,row,half,y,line,j===0||j===11?.93:.56)
- }
- g.globalAlpha=1
- g.save()
- g.strokeStyle=box;g.lineWidth=4
- if(hidden)g.setLineDash([11,7])
- g.strokeRect(estimate-69,193,138,73)
- g.fillStyle=box;g.fillRect(estimate-71,161,102,32)
- g.font='bold 23px "Courier New",monospace'
- glyph(g,'CAR 01',estimate-20,178,dark?'#08131d':'#ffffff')
- g.restore()
- g.font='bold 25px "Courier New",monospace'
- glyph(g,hidden?'Predicting':x>right-threshold?'Reacquired':'Tracking',half,379,box,ease((half+63-Math.abs(x-half))/74))
+function polygon(g,pts,color,stroke,width=1){
+ g.beginPath()
+ for(const p of pts)g.lineTo(...p)
+ g.closePath()
+ if(color){g.fillStyle=color;g.fill()}
+ if(stroke){g.strokeStyle=stroke;g.lineWidth=width;g.stroke()}
 }
 
-// Sparse points, local loss, then a mesh. The same corner stays attached
-// to the rotating object through the three stages.
-function geometry(g,t,dark){
- const a=-.86+2*PI*(t%16)/16,tilt=.43
- const ca=cos(a),sa=sin(a),ct=cos(tilt),st=sin(tilt)
- const ink=dark?'#7ed7d2':'#00777e',highlight=dark?'#c1fffa':'#00485f'
- const accent=dark?'#ffb383':'#a64a19'
- const phase=t%8
- const loss=ease((phase-1.3)/.7)*ease((6.65-phase)/.85)
- const mesh=ease((phase-3.45)/1.05)*ease((8-phase)/.95)
- const corner=t%16<8?1:-1
- const N=8,scale=92
- g.font='bold 22px "Courier New",monospace'
- const faces=[
-  {normal:st,coords:(u,v)=>[u,-1,v]},
-  {normal:Math.abs(ca)*ct,coords:(u,v)=>[u,v,Math.sign(ca)]},
-  {normal:Math.abs(sa)*ct,coords:(u,v)=>[Math.sign(sa),v,u]}
- ]
- for(const [face,{normal,coords}] of faces.entries()){
-  if(normal<.001)continue
-  const facing=ease(normal/.4)
-  for(let i=0;i<=N;i++)for(let j=0;j<=N;j++){
-   if(face&&j===0)continue
-   const [x,y,z]=coords(i*2/N-1,j*2/N-1)
-   const X=x*ca-z*sa,Z=x*sa+z*ca,Y=y*ct+Z*st
-   const sx=half+scale*X,sy=181+scale*Y
-   const edge=!i||i===N||!j||j===N
-   const vertex=(!i||i===N)&&(!j||j===N)
-   const dist=Math.hypot(x-corner,y+.02,z-corner)
-   const missing=1-ease((dist-.91*loss+.21)/.21)
-   const visible=edge?1:facing
-   const point=(edge?1:.48)*(1-missing)*(1-mesh)
-   if(point>.01)glyph(g,vertex?'@':edge?'+':'.',sx,sy,edge?highlight:ink,visible*point)
-  }
-  if(!mesh)continue
-  // Use strokes made of oriented ASCII marks along each triangle side.
-  function segment(u,v,U,V,outline){
-   const [x,y,z]=coords(u,v),[X,Y,Z]=coords(U,V)
-   const project=(x,y,z)=>[half+scale*(x*ca-z*sa),181+scale*(y*ct+(x*sa+z*ca)*st)]
-   const [ax,ay]=project(x,y,z),[bx,by]=project(X,Y,Z)
-   const dx=bx-ax,dy=by-ay
-   const length=Math.hypot(dx,dy)
-   const steps=Math.max(2,Math.round(length/13))
-   const alpha=mesh*(outline?1:.66*facing)
-   const symbol=Math.abs(dx)<.001?'|':'-'
-   g.save()
-   g.translate(ax,ay)
-   if(symbol==='-')g.rotate(Math.atan2(dy,dx))
-   for(let h=1;h<steps;h++){
-    const f=h/steps
-    const d=Math.hypot(x+f*(X-x)-corner,y+f*(Y-y),z+f*(Z-z)-corner)
-    const missing=1-ease((d-.91*loss+.21)/.21)
-    const a=symbol==='-'?f*length:0,b=symbol==='-'?0:f*dy
-    glyph(g,symbol,a,b,outline?highlight:ink,alpha)
-    if(missing)glyph(g,symbol,a,b,accent,alpha*missing)
-   }
-   g.restore()
-   glyph(g,outline?'@':'+',ax,ay,ink,alpha)
-   glyph(g,outline?'@':'+',bx,by,ink,alpha)
-  }
-  for(const u of [-1,0,1]){
-   segment(u,-1,u,1,u!==0)
-   segment(-1,u,1,u,u!==0)
-  }
-  segment(-1,-1,1,1,false)
-  segment(1,-1,-1,1,false)
+// Road coordinates in metres. The camera looks diagonally across the lane.
+function road(x,y,z){
+ const k=450/(16+.8*x-.6*z)
+ return [216+k*(.6*x+.8*z),38+k*(6.8-y)]
+}
+function tracking(g,t,dark){
+ const mark=dark?'#94b2cd':'#35648b'
+ const track=dark?'#61f5cf':'#007259',predict=dark?'#ffb064':'#c45b12'
+ const speed=3.5,travel=32
+ const z=(t*speed+10)%travel-20
+ // A gentle pan keeps the car in view when it emerges.
+ const pan=62*(ease((z-.6)/6.3)+1-ease((z+20)/9))
+ g.save()
+ g.translate(-pan,0)
+ const quad=(pts,color,stroke,width)=>polygon(g,pts.map(p=>road(...p)),color,stroke,width)
+ const strip=(x,w,a,b,col)=>quad([[x,0,a],[x+w,0,a],[x+w,0,b],[x,0,b]],col)
+ strip(-3.25,6.5,-24,11,dark?'#162438':'#cddfeb')
+ for(const x of [-3.25,3.17]){
+  strip(x,.08,-24,11,mark)
+  for(let i=-24;i<=10;i+=2)strip(x,.14,i,i+.96,dark?'#e5ebf6':'#5283a9')
  }
- g.font='bold 25px "Courier New",monospace'
- glyph(g,mesh>.38?'Rebuilt mesh':loss>.4?'Missing points':'Point cloud',half,379,mesh<.38&&loss>.4?accent:ink)
+ for(let i=-24;i<11;i+=2.75)strip(-2,.105,i,i+1.4,dark?'#acbed4':'#fff')
+ for(let i=-22;i<11;i+=2){
+  const [u,v]=road(3.65,0,i)
+  const [a,b]=road(3.65,.75,i)
+  g.strokeStyle=mark;g.lineWidth=3
+  g.beginPath();g.moveTo(u,v);g.lineTo(a,b);g.stroke()
+ }
+ quad([[3.65,.52,-24],[3.65,.62,-24],[3.65,.62,11],[3.65,.52,11]],mark)
+ // Model the body, cabin and wheels in the same frame as the road.
+ const P=(x,y,d)=>road(x,y,z+d)
+ const body=(pts,color,stroke,width)=>polygon(g,pts.map(p=>P(...p)),color,stroke,width)
+ const glass='#17384c',rim='#ffe0ae',paint='#ff9954'
+ body([[-1.04,.01,-2.1],[1,.01,-2.1],[1,.01,2.25],[-1.04,.01,2.25]],'#030c1b88')
+ function wheel(x,d){
+  const disk=(r,color)=>{
+   const pts=[]
+   for(let j=0;j<20;j++){
+    const a=j*PI/10
+    pts.push([x,.365+r*sin(a),d+r*cos(a)])
+   }
+   body(pts,color)
+  }
+  disk(.385,'#081221');disk(.235,'#bccddb');disk(.14,'#405064')
+  const angle=z/.365
+  body([[x,.365,d],[x,.365+.215*sin(angle),d+.215*cos(angle)],[x,.365+.21*sin(angle+.7),d+.21*cos(angle+.7)]],'#f8faf7')
+ }
+ wheel(.81,1.36)
+ body([[-.93,.31,-2.1],[-.93,.92,-2.1],[-.93,1.03,-1.58],[-.93,.92,1.08],[-.93,.79,2.1],[-.93,.29,2.1]],'#cd5d2c')
+ body([[-.93,.34,-2.05],[-.93,.44,-2.05],[-.93,.46,2.1],[-.93,.35,2.1]],'#953c20')
+ body([[-.93,.94,-1.7],[-.79,1.59,-1.16],[-.79,1.59,.33],[-.93,.92,1.08]],glass,paint,3)
+ body([[-.93,.94,-.54],[-.79,1.59,-.54],[-.79,1.59,-.41],[-.93,.94,-.41]],paint)
+ body([[-.79,1.59,.33],[.79,1.59,.33],[.93,.92,1.08],[-.93,.92,1.08]],'#34657b',rim,2)
+ body([[-.43,1.56,.36],[-.16,1.56,.36],[.18,.96,1.04],[-.1,.96,1.04]],'#a4dfef77')
+ body([[-.79,1.59,-1.16],[.79,1.59,-1.16],[.79,1.59,.33],[-.79,1.59,.33]],'#ffc187',rim,1.4)
+ body([[-.93,.92,1.08],[.93,.92,1.08],[.93,.79,2.1],[-.93,.79,2.1]],paint,rim,1.5)
+ body([[-.93,.79,2.1],[.93,.79,2.1],[.93,.29,2.1],[-.93,.29,2.1]],'#db7135')
+ body([[-.46,.67,2.1],[.46,.67,2.1],[.32,.36,2.1],[-.32,.36,2.1]],glass)
+ for(const x of [-.87,.49])body([[x,.75,2.1],[x+.38,.75,2.1],[x+.38,.54,2.1],[x,.54,2.1]],'#fffac5')
+ wheel(-.96,-1.37);wheel(-.96,1.36)
+
+ // The near pier occludes the vehicle, but not the estimated screen box.
+ g.save();g.translate(111,0);g.scale(139/153,1);g.translate(-127,0)
+ const light=dark?'#3d566d':'#8eafc7',side=dark?'#203247':'#61869e'
+ polygon(g,[[127,61],[243,76],[243,350],[127,319]],side,mark,2)
+ polygon(g,[[243,76],[280,63],[280,325],[243,350]],light,mark,2)
+ polygon(g,[[127,61],[163,48],[280,63],[243,76]],light,mark,2)
+ g.save()
+ g.transform(1,.19,0,1,185,88)
+ g.font='bold 18px "Courier New",monospace'
+ for(let j=0;j<13;j++)glyph(g,j===11?'/////////':'| : : : |',0,j*19,mark,j===11?.92:.48)
+ g.restore()
+ g.restore()
+ const entry=-4.2,exit=.95
+ const hidden=z>=entry&&z<=exit
+ // Continue the last velocity in world space, then project the prediction.
+ const elapsedHidden=(z-entry)/speed
+ const estimate=hidden?entry+speed*elapsedHidden:z
+ const bounds=[]
+ for(const x of [-.96,.96])for(const [h,d] of [[0,-2.1],[0,2.1],[1.6,-1.16],[1.6,.33]])bounds.push(road(x,h,estimate+d))
+ const xs=bounds.map(p=>p[0]),ys=bounds.map(p=>p[1])
+ const x0=Math.min(...xs)-6,y0=Math.min(...ys)-6
+ g.save()
+ g.strokeStyle=hidden?predict:track;g.lineWidth=4
+ if(hidden)g.setLineDash([12,7])
+ g.strokeRect(x0,y0,Math.max(...xs)+6-x0,Math.max(...ys)+6-y0)
+ g.restore()
+ g.restore()
+}
+// One surface, two representations. The point samples are fixed to the
+// rotating object, including on its back. Opaque facets hide the far side.
+const faces=[
+ (u,v)=>[u,-1,v],(u,v)=>[u,1,v],
+ (u,v)=>[u,v,1],(u,v)=>[u,v,-1],
+ (u,v)=>[1,v,u],(u,v)=>[-1,v,u]
+]
+const samples=[]
+for(const [face,at] of faces.entries()){
+ for(let i=0;i<17;i++)for(let j=0;j<17;j++){
+  const id=(face*17+i)*17+j
+  const jitter=k=>(random(k)-.5)*.93
+  const p=at((i+.5+jitter(id+1))/8.5-1,(j+.5+jitter(id+2081))/8.5-1)
+  samples.push({p,face,r:random(id+27)})
+ }
+}
+const facets=[]
+for(const [face,at] of faces.entries()){
+ for(let i=0;i<3;i++)for(let j=0;j<3;j++){
+  const a=at(i*2/3-1,j*2/3-1),b=at((i+1)*2/3-1,j*2/3-1)
+  const c=at((i+1)*2/3-1,(j+1)*2/3-1),d=at(i*2/3-1,(j+1)*2/3-1)
+  const pair=(i+j)%2?[[a,b,d],[b,c,d]]:[[a,b,c],[a,c,d]]
+  for(const pts of pair){
+   const center=[0,1,2].map(k=>pts.reduce((s,v)=>s+v[k],0)/3)
+   facets.push({pts,center,face,variation:random(facets.length+30)})
+  }
+ }
+}
+function geometry(g,t,dark){
+ const angle=2*PI*(t%16)/16-.62,tilt=.42+.09*cos(angle*2)
+ const ca=cos(angle),sa=sin(angle),ct=cos(tilt),st=sin(tilt)
+ const phase=t%8,corner=t%16<8?1:-1
+ const loss=ease((phase-1.35)/.9)*ease((5.8-phase)/1.05)
+ const front=ease((phase-2.75)/1.85)*ease((8-phase)/1.65)
+ const project=([x,y,z])=>{
+  const u=x*ca-z*sa,v=x*sa+z*ca
+  const depth=v*ct-y*st,k=103/(1-depth*.065)
+  return [half+k*u,half+k*(y*ct+v*st),depth]
+ }
+ const normal=[st,-st,ca*ct,-ca*ct,sa*ct,-sa*ct]
+ const missing=([x,y,z])=>ease((.94*loss-Math.hypot(x-corner,y+.12,z-corner))/.14)
+ const fill=p=>ease((front*1.3-(1-p[1])*.5)/.3)
+ const ink=dark?'#91f5ea':'#006175'
+ // Empty space between individual returns makes the point cloud transparent.
+ for(const {p,face,r} of samples){
+  const [x,y,d]=project(p)
+  const a=(1-missing(p))*(1-fill(p))
+  if(a<.01)continue
+  const near=normal[face]>0
+  const power=near?.62+.24*normal[face]+.14*r:.11
+  g.fillStyle=near&&d>.95?(dark?'#e2fffa':'#003d54'):ink
+  g.globalAlpha=a*power
+  g.beginPath();g.arc(x,y,(near?1.8:1.1)+r*.85+.25*d,0,2*PI);g.fill()
+ }
+ g.globalAlpha=1
+ if(!front)return
+ for(const {pts,center,face,variation} of facets){
+  if(normal[face]<=0)continue
+  const mesh=fill(center)
+  if(!mesh)continue
+  const highlight=missing(center)
+  const side=[0,0,-sa,sa,ca,-ca][face]
+  const light=(face===0?71:43-14*side+5*normal[face])+variation*6-(dark?0:9)
+  const color=highlight>.4?'#f5a467':'hsl(174,49%,'+light+'%)'
+  g.globalAlpha=mesh
+  polygon(g,pts.map(project),color,color,1.5)
+ }
+ for(const {pts,center,face} of facets){
+  if(normal[face]<=0||fill(center)===0)continue
+  const xy=pts.map(project)
+  g.globalAlpha=fill(center)
+  polygon(g,xy,null,dark?'#0b343eaa':'#06445fa8',1.5)
+  g.fillStyle=dark?'#ddfff8':'#cafff9'
+  for(const [x,y] of xy){
+   g.beginPath();g.arc(x,y,2.6,0,2*PI);g.fill()
+  }
+ }
+ g.globalAlpha=1
 }
 
 // Recompose the hero on a square grid, sharing its original copper, moon and ferry art.
@@ -187,27 +246,52 @@ function harborCells(dark){
  return grid
 }
 
-// A still view of the hero: no time, noise pass or animation loop.
-function harborStill(g,dark){
+// Restore large forms first, then detail. Each noisy glyph converges on
+// a fixed cell of the original still, or disappears where the sky is empty.
+const cache=new Map()
+function generation(g,t,dark){
+ if(!cache.has(dark)){
+  const grid=harborCells(dark)
+  const cells=[]
+  for(let i=0;i<cols*rows;i++){
+   const target=grid[i],seed=random(i+730)
+   if(!target&&seed<.67)continue
+   const x=i%cols,y=Math.floor(i/cols)
+   const region=random(Math.floor(x/6)+Math.floor(y/4)*23)
+   const delay=.43*random(i+9)+.19*region+(target?.a>.8?0:.1)
+   cells.push({target,seed,delay,i,x:(x+.5)*size/cols,y:(y+.5)*size/rows})
+  }
+  cache.set(dark,cells)
+ }
+ const p=ease((Math.min(t,12-t)-.25)/3.65)
+ const palette=dark?['#98dbce','#ffca82','#97b6d7','#8097b2']:['#007367','#a44718','#225f89','#41678c']
+ const chars='.:+*#%=@'
  g.font='bold 7px "Courier New",monospace'
- harborCells(dark).forEach(({ch,color,a},i)=>{
-  glyph(g,ch,(i%cols+.5)*size/cols,(Math.floor(i/cols)+.5)*size/rows,color,a)
- })
+ for(const {target,seed,delay,i,x,y} of cache.get(dark)){
+  const done=ease((p-delay)/.28)
+  if(done<1){
+   const n=random(i+Math.floor(p*20+seed)*3571)
+   const ink=target&&p>delay*.72?target.color:palette[Math.floor(random(i+197)*4)]
+   glyph(g,chars[Math.floor(n*8)],x,y,ink,(1-done)*(.33+.65*n))
+  }
+  if(target&&done>0)glyph(g,target.ch,x,y,target.color,done*target.a)
+ }
  g.font='bold 14px "Courier New",monospace'
- vessel.forEach((line,j)=>glyph(g,line,174,360+j*12,j===0?'#ff5447':dark?'#ffefd2':'#123e65'))
+ vessel.forEach((line,j)=>glyph(g,line,174,360+j*12,j===0?'#ff5447':dark?'#ffefd2':'#123e65',ease((p-.64)/.31)))
 }
 const lastFrame=new WeakMap()
 export function sketch(c,k,t,dark,still=false){
  if(c.width!==size||c.height!==size)c.width=c.height=size
- const clock=k===2?0:still?(k===0?.18:4.65):t
+ const clock=still?[.1,4.01,6][k]:k===2?t%12:t
+ const key=k===2&&clock>=3.9&&clock<=8.1?6:clock
  const prev=lastFrame.get(c)
- if(prev&&prev.clock===clock&&prev.dark===dark&&prev.k===k)return
- lastFrame.set(c,{clock,dark,k})
+ if(prev&&prev.key===key&&prev.dark===dark&&prev.k===k)return
+ lastFrame.set(c,{key,dark,k})
  const g=c.getContext('2d')
  g.clearRect(0,0,size,size)
  g.textAlign='center';g.textBaseline='middle'
  if(k===0)tracking(g,clock,dark)
  else if(k===1)geometry(g,clock,dark)
- else harborStill(g,dark)
+ else generation(g,clock,dark)
  g.globalAlpha=1
 }
