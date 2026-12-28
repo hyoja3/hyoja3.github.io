@@ -8,117 +8,127 @@ const glyph=(g,ch,x,y,ink,a=1)=>{
  g.fillStyle=ink;g.globalAlpha=a;g.fillText(ch,x,y)
 }
 
-// Two orthographic views share one moving point and one foreground column.
+const car=[
+ '   ____   ',
+ ' _/|__\\__ ',
+ '/_o____o_>'
+]
 function tracking(g,t,dark){
- const ink=dark?'#ffb383':'#a64a19',line=dark?'#86accf':'#356887'
- const focus=dark?'#86fff0':'#006972',hot=dark?'#fff1b2':'#8d3400'
- const phase=(t%7)/7
- const worldX=-155*cos(phase*2*PI)
- const bounce=(phase*6)%1
- const height=28+59*4*bounce*(1-bounce)
- const columnZ=197
- function view(row,yaw){
-  const base=half*row+153
-  const ca=cos(yaw),sa=sin(yaw)
-  const project=(x,z)=>[half+x*ca+z*sa,base+.21*(z*ca-x*sa)]
-  const [x,ground]=project(worldX,0),y=ground-height
-  const [post,foot]=project(0,columnZ)
-  const left=post-36,right=post+36
-  g.font='bold 23px "Courier New",monospace'
-  glyph(g,'CAM '+(row+1),54,base-128,line,.94)
-  for(const u of [15,417])for(const v of [base-105,base+43]){
-   glyph(g,'+',u,v,line,.7)
-  }
-  g.font='bold 14px "Courier New",monospace'
-  for(let i=-188;i<=188;i+=9){
-   const [u,v]=project(i,0)
-   glyph(g,'-',u,v+4,line,.48)
-  }
-  for(let i=-2;i<=2;i++){
-   const u=x+i*8
-   if(u<left||u>right)glyph(g,'=',u,ground+1,ink,.56-.0035*height)
-  }
-  // The path is drawn from earlier world positions, not extrapolated in screen space.
-  for(let i=1;i<=9;i++){
-   const prev=phase-i*.006
-   const b=prev*6-Math.floor(prev*6)
-   const [u,v]=project(-155*cos(prev*2*PI),0)
-   if(u<left||u>right)glyph(g,'.',u,v-28-236*b*(1-b),focus,1-i*.09)
-  }
-  // Clip each mark against the column before drawing the visible surface.
-  g.font='bold 12px "Courier New",monospace'
-  for(let j=-3;j<=3;j++)for(let i=-4;i<=4;i++){
-   const u=x+i*6,v=y+j*7
-   if(u>=left&&u<=right)continue
-   const r=(i*6)**2+(j*7)**2
-   if(r>24**2)continue
-   const lit=(.7*Math.sqrt(576-r)-3*i-4*j)/24
-   glyph(g,lit>.7?'@':lit>.35?'#':lit>.1?'x':'+',u,v,lit>.78?hot:ink,.74+.26*lit)
-  }
-  g.font='bold 15px "Courier New",monospace'
-  for(let i=0;i<8;i++)for(let j=0;j<13;j++){
-   const border=i===0||i===7
-   glyph(g,j===0||j===12?'=':border?'|':i<3?'#':':',post-31.5+i*9,foot-j*13,line,border?.96:i<3?.7:.44)
-  }
-  if(x<left||x>right){
-   g.font='bold 28px "Courier New",monospace'
-   for(const d of [-1,1]){
-    const u=x+d*33
-    if(u<left||u>right)glyph(g,d<0?'[':']',u,y,focus)
-   }
-  }
+ const ink=dark?'#ffbb85':'#a64a19',line=dark?'#91b1d1':'#356887'
+ const track=dark?'#69dfd0':'#007768',predict=dark?'#ffae68':'#a54b08'
+ const speed=66,period=(size+144)/speed
+ const time=(t+144/speed)%period
+ const x=-72+time*speed
+ const left=half-80,right=half+80,threshold=29
+ const lostAt=(left+threshold+72)/speed
+ const hidden=time>=lostAt&&time<=(right-threshold+72)/speed
+ // Extrapolate from the last visible position at constant velocity.
+ const estimate=hidden?left+threshold+(time-lostAt)*speed:x
+ const box=hidden?predict:track
+ g.font='bold 22px "Courier New",monospace'
+ for(let i=0;i<32;i++){
+  glyph(g,'_',7+i*13.5,254,line,.76)
+  if(i%5<3)glyph(g,'-',7+i*13.5,318,line,.58)
  }
- view(0,0);view(1,1.0)
+ // The pillar covers the car but never the tracking overlay.
+ g.save()
+ g.beginPath();g.rect(0,0,left,size);g.rect(right,0,size-right,size);g.clip()
+ g.font='bold 21px "Courier New",monospace'
+ car.forEach((row,i)=>glyph(g,row,x,210+i*21,ink))
+ g.restore()
+ g.font='bold 22px "Courier New",monospace'
+ for(let j=0;j<12;j++){
+  const y=66+j*20
+  const row=j===0||j===11?'+============+':j===1||j===10?' +----------+ ':' | //    // | '
+  glyph(g,row,half,y,line,j===0||j===11?.93:.56)
+ }
+ g.globalAlpha=1
+ g.save()
+ g.strokeStyle=box;g.lineWidth=4
+ if(hidden)g.setLineDash([11,7])
+ g.strokeRect(estimate-69,193,138,73)
+ g.fillStyle=box;g.fillRect(estimate-71,161,102,32)
+ g.font='bold 23px "Courier New",monospace'
+ glyph(g,'CAR 01',estimate-20,178,dark?'#08131d':'#ffffff')
+ g.restore()
+ g.font='bold 25px "Courier New",monospace'
+ glyph(g,hidden?'Predicting':x>right-threshold?'Reacquired':'Tracking',half,379,box,ease((half+63-Math.abs(x-half))/74))
 }
 
-// A single lattice rotates continuously. Losing a local cluster of samples
-// leaves the surrounding planes, edges and corners available to the mesh.
+// Sparse points, local loss, then a mesh. The same corner stays attached
+// to the rotating object through the three stages.
 function geometry(g,t,dark){
- const angle=-.36+2*PI*(t%12)/12,tilt=.43+.055*sin(angle*2)
- const ca=cos(angle),sa=sin(angle),ct=cos(tilt),st=sin(tilt)
- const ink=dark?'#7ed7d2':'#00777e',highlight=dark?'#cefffa':'#00485f'
- const N=20,scale=108
- const phase=t%6
- const loss=ease((phase-.35)/.95)*ease((4.4-phase)/.9)
- const mesh=ease((phase-1.84)/1.12)*ease((6-phase)/1.1)
- const corner=t%12<6?1:-1
+ const a=-.86+2*PI*(t%16)/16,tilt=.43
+ const ca=cos(a),sa=sin(a),ct=cos(tilt),st=sin(tilt)
+ const ink=dark?'#7ed7d2':'#00777e',highlight=dark?'#c1fffa':'#00485f'
+ const accent=dark?'#ffb383':'#a64a19'
+ const phase=t%8
+ const loss=ease((phase-1.3)/.7)*ease((6.65-phase)/.85)
+ const mesh=ease((phase-3.45)/1.05)*ease((8-phase)/.95)
+ const corner=t%16<8?1:-1
+ const N=8,scale=92
+ g.font='bold 22px "Courier New",monospace'
  const faces=[
   {normal:st,coords:(u,v)=>[u,-1,v]},
   {normal:Math.abs(ca)*ct,coords:(u,v)=>[u,v,Math.sign(ca)]},
   {normal:Math.abs(sa)*ct,coords:(u,v)=>[Math.sign(sa),v,u]}
  ]
- g.font='bold 13px "Courier New",monospace'
  for(const [face,{normal,coords}] of faces.entries()){
   if(normal<.001)continue
-  const edgeOn=ease(normal/.33)
+  const facing=ease(normal/.4)
   for(let i=0;i<=N;i++)for(let j=0;j<=N;j++){
-   const [x,y,z]=coords(i*2/N-1,j*2/N-1)
    if(face&&j===0)continue
+   const [x,y,z]=coords(i*2/N-1,j*2/N-1)
    const X=x*ca-z*sa,Z=x*sa+z*ca,Y=y*ct+Z*st
-   const sx=half+scale*X,sy=half+scale*Y
+   const sx=half+scale*X,sy=181+scale*Y
    const edge=!i||i===N||!j||j===N
    const vertex=(!i||i===N)&&(!j||j===N)
-   const grid=i%5===0||j%5===0
-   const diagonal=(i+j)%5===0
-   const sample=i%2===0&&j%2===0
-   const dist=Math.hypot(x-corner,y+.23,z-corner)
-   const intact=ease((dist-.87*loss+.19)/.19)
-   const depth=(Z*ct-y*st+1.8)/3.6
-   const point=(sample?(edge?1:.34+.57*depth):0)*intact
-   const wire=edge?1:grid?.93:diagonal?.72:0
-   const weight=point*(1-mesh)+wire*mesh*(.75+.25*intact)
-   if(weight<.01)continue
-   const ch=vertex?'@':edge?'#':mesh>.5?(grid?'+':'x'):(sample?'+':'.')
-   glyph(g,ch,sx,sy,vertex||edge?highlight:ink,weight*(edge?1:edgeOn))
-   // The missing patch is inferred, not another measured sample.
-   if(intact<1&&mesh>0&&wire)glyph(g,ch,sx,sy,dark?'#ffba80':'#a64a19',wire*(1-intact)*mesh*edgeOn)
+   const dist=Math.hypot(x-corner,y+.02,z-corner)
+   const missing=1-ease((dist-.91*loss+.21)/.21)
+   const visible=edge?1:facing
+   const point=(edge?1:.48)*(1-missing)*(1-mesh)
+   if(point>.01)glyph(g,vertex?'@':edge?'+':'.',sx,sy,edge?highlight:ink,visible*point)
   }
+  if(!mesh)continue
+  // Use strokes made of oriented ASCII marks along each triangle side.
+  function segment(u,v,U,V,outline){
+   const [x,y,z]=coords(u,v),[X,Y,Z]=coords(U,V)
+   const project=(x,y,z)=>[half+scale*(x*ca-z*sa),181+scale*(y*ct+(x*sa+z*ca)*st)]
+   const [ax,ay]=project(x,y,z),[bx,by]=project(X,Y,Z)
+   const dx=bx-ax,dy=by-ay
+   const length=Math.hypot(dx,dy)
+   const steps=Math.max(2,Math.round(length/13))
+   const alpha=mesh*(outline?1:.66*facing)
+   const symbol=Math.abs(dx)<.001?'|':'-'
+   g.save()
+   g.translate(ax,ay)
+   if(symbol==='-')g.rotate(Math.atan2(dy,dx))
+   for(let h=1;h<steps;h++){
+    const f=h/steps
+    const d=Math.hypot(x+f*(X-x)-corner,y+f*(Y-y),z+f*(Z-z)-corner)
+    const missing=1-ease((d-.91*loss+.21)/.21)
+    const a=symbol==='-'?f*length:0,b=symbol==='-'?0:f*dy
+    glyph(g,symbol,a,b,outline?highlight:ink,alpha)
+    if(missing)glyph(g,symbol,a,b,accent,alpha*missing)
+   }
+   g.restore()
+   glyph(g,outline?'@':'+',ax,ay,ink,alpha)
+   glyph(g,outline?'@':'+',bx,by,ink,alpha)
+  }
+  for(const u of [-1,0,1]){
+   segment(u,-1,u,1,u!==0)
+   segment(-1,u,1,u,u!==0)
+  }
+  segment(-1,-1,1,1,false)
+  segment(1,-1,-1,1,false)
  }
+ g.font='bold 25px "Courier New",monospace'
+ glyph(g,mesh>.38?'Rebuilt mesh':loss>.4?'Missing points':'Point cloud',half,379,mesh<.38&&loss>.4?accent:ink)
 }
 
 // Recompose the hero on a square grid, sharing its original copper, moon and ferry art.
 const cols=114,rows=74,water=57
-const scenes=new Map()
+
 function harborCells(dark){
  const grid=Array(cols*rows)
  const put=(x,y,ch,color,a=1)=>{
@@ -167,69 +177,29 @@ function harborCells(dark){
   const base=j>=38
   put(50+i,water-statue.length-2+j,ch,j<4?gold:base?blue:copper,ch==='#'?.63:1)
  }))
- const cells=[]
- for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
-  const i=y*cols+x,target=grid[i],seed=random(i+11)
-  if(!target&&seed<.72)continue
-  const detail=target?.color===copper||target?.color===gold
-  cells.push({target,x:(x+.5)*size/cols,y:(y+.5)*size/rows,
-   end:.09+.82*random(i+387)+(detail?-.07:0),seed,i})
+
+
+ for(const [x,y] of [[16,12],[24,9],[29,11]]){
+  put(x,y,'\\',sky)
+  put(x+1,y,'_',sky)
+  put(x+2,y,'/',sky)
  }
- return cells
+ return grid
 }
-// Once denoised, reuse the static ASCII layer while the moving glyphs advance.
-const backdrop=new Map()
-function denoise(g,p,dark){
- if(p===1){
-  if(!backdrop.has(dark)){
-   const layer=document.createElement('canvas')
-   layer.width=layer.height=size
-   const ctx=layer.getContext('2d')
-   ctx.textAlign='center';ctx.textBaseline='middle'
-   paintCells(ctx,1,dark)
-   backdrop.set(dark,layer)
-  }
-  g.drawImage(backdrop.get(dark),0,0)
- }else paintCells(g,p,dark)
-}
-function paintCells(g,p,dark){
- if(!scenes.has(dark))scenes.set(dark,harborCells(dark))
- const alphabet='.:+-=*%@'
+
+// A still view of the hero: no time, noise pass or animation loop.
+function harborStill(g,dark){
  g.font='bold 7px "Courier New",monospace'
- for(const {target,x,y,seed,end,i} of scenes.get(dark)){
-  const mix=ease((p-end+.15)/.21)
-  if(mix<1){
-   const phase=Math.floor(p*16+seed)
-   const ch=alphabet[Math.floor(random(i+phase*607)*alphabet.length)]
-   const ink=dark?(seed>.84?'#ffb383':'#89b5d8'):(seed>.84?'#a84414':'#22628c')
-   glyph(g,ch,x,y,ink,(1-mix)*(.18+.61*seed))
-  }
-  if(target&&mix>0)glyph(g,target.ch,x,y,target.color,mix*target.a)
- }
-}
-// The city stays in the same cells as the ferry and birds travel through it.
-function movement(g,t,p,dark){
- const visible=ease((p-.52)/.42)
- if(!visible)return
- const x=half+159*cos(PI*Math.max(0,Math.min(1,(t-2)/6))),y=378+3*sin(PI*t)
- const ink=dark?'#ffefd2':'#123e65'
+ harborCells(dark).forEach(({ch,color,a},i)=>{
+  glyph(g,ch,(i%cols+.5)*size/cols,(Math.floor(i/cols)+.5)*size/rows,color,a)
+ })
  g.font='bold 14px "Courier New",monospace'
- vessel.forEach((line,j)=>[...line].forEach((ch,i)=>{
-  if(ch!==' ')glyph(g,ch,x+(i-5)*8,y+(j-1.5)*12,j===0?'#ff5447':ink,visible)
- }))
- for(let i=0;i<12;i++){
-  const u=x+42+7*i
-  if(u<size-5)glyph(g,i%3?'~':'-',u,y+19+2*sin(i+t*6),ink,visible*(1-i/12)*.85)
- }
- for(let i=0;i<3;i++){
-  const u=20+t*21-23*i,v=69+Math.sin(t+i)*9+i*12
-  if(u>8)glyph(g,sin(t*7+i)>.2?'\\/':'--',u,v,dark?'#d2e9fc':'#254c68',visible)
- }
+ vessel.forEach((line,j)=>glyph(g,line,174,360+j*12,j===0?'#ff5447':dark?'#ffefd2':'#123e65'))
 }
 const lastFrame=new WeakMap()
 export function sketch(c,k,t,dark,still=false){
  if(c.width!==size||c.height!==size)c.width=c.height=size
- const clock=still?[1.75,2.8,5][k]:t
+ const clock=k===2?0:still?(k===0?.18:4.65):t
  const prev=lastFrame.get(c)
  if(prev&&prev.clock===clock&&prev.dark===dark&&prev.k===k)return
  lastFrame.set(c,{clock,dark,k})
@@ -238,11 +208,6 @@ export function sketch(c,k,t,dark,still=false){
  g.textAlign='center';g.textBaseline='middle'
  if(k===0)tracking(g,clock,dark)
  else if(k===1)geometry(g,clock,dark)
- else{
-  const phase=clock%10
-  const p=ease((Math.min(phase,10-phase)-.18)/2.85)
-  denoise(g,p,dark)
-  movement(g,phase,p,dark)
- }
+ else harborStill(g,dark)
  g.globalAlpha=1
 }

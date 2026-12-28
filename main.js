@@ -1,4 +1,4 @@
-import {sketch} from './interests.js?v=48'
+import {sketch} from './interests.js?v=49'
 import {harbor} from './harbor.js?v=47'
 const $=s=>document.querySelector(s)
 const header=$('header'),menu=$('#menu'),themeButton=$('#theme')
@@ -34,6 +34,7 @@ const startTimes=new WeakMap()
 function render(force=false){
  if(force||scrollY<$('#home').offsetHeight)scene.frame(elapsed,motion.matches)
  miniatures.forEach((c,k)=>{
+  if(k===2&&!force)return
   const r=c.getBoundingClientRect()
   const visible=r.bottom>0&&r.top<innerHeight&&!c.parentElement.classList.contains('await-entry')
   if(!visible)startTimes.delete(c)
