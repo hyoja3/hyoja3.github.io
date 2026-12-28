@@ -760,3 +760,6 @@ export function harbor(canvas,night=true){
  }
  return {build,frame,release,setNight,get changed(){return changed||!!returning||!!crossing}}
 }
+
+// Shared glyph patterns for the research miniature.
+export {statue,vessel,moonFace,moonInk}
